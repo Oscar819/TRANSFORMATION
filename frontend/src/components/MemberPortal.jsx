@@ -163,7 +163,7 @@ export default function MemberPortal({ user, onLogout }) {
               </div>
               <button
                 className="btn btn-primary"
-                style={{ padding: '0.4rem 0.75rem', fontSize: '0.78rem', minHeight: 34 }}
+                style={{ padding: '0.38rem 0.7rem', fontSize: '0.75rem', minHeight: 34, whiteSpace: 'nowrap', flexShrink: 0 }}
                 onClick={() => {
                   setPayingOb({ id: null, title: 'Advance Credit / General Payment' });
                   setPayAmount('50');
@@ -183,16 +183,16 @@ export default function MemberPortal({ user, onLogout }) {
                   {member.member_number}
                 </span>
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.5rem' }}>
-                <div>
-                  <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>OUTSTANDING CONTRIBUTIONS</div>
-                  <div style={{ fontSize: '1.45rem', fontWeight: 800, color: summary.outstanding > 0 ? '#fca5a5' : '#6ee7b7' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '0.5rem' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.62rem', color: '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>OUTSTANDING CONTRIBUTIONS</div>
+                  <div style={{ fontSize: 'clamp(1.05rem, 4.2vw, 1.4rem)', fontWeight: 800, whiteSpace: 'nowrap', color: summary.outstanding > 0 ? '#fca5a5' : '#6ee7b7' }}>
                     {formatGhc(summary.outstanding)}
                   </div>
                 </div>
-                <div>
-                  <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>AVAILABLE ADVANCE CREDIT</div>
-                  <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#fbbf24' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: '0.62rem', color: '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>AVAILABLE ADVANCE CREDIT</div>
+                  <div style={{ fontSize: 'clamp(1.05rem, 4.2vw, 1.4rem)', fontWeight: 800, whiteSpace: 'nowrap', color: '#fbbf24' }}>
                     {formatGhc(summary.advanceCredit)}
                   </div>
                 </div>
