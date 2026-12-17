@@ -46,6 +46,7 @@ export default function ExecutivePortal({ user, onLogout }) {
   const [newLevy, setNewLevy] = useState({ programName: '', totalCost: '10000', memberCount: '', paymentDeadline: '2027-01-31', description: '', paymentInstructions: '' });
   const [newPay, setNewPay] = useState({ memberId: '', category: 'general', amount: '', paymentDate: new Date().toISOString().slice(0, 10), paymentMethod: 'Mobile Money', externalReference: '', notes: '' });
   const [smsForm, setSmsForm] = useState({ notificationType: 'Member payment reminder', message: 'Hello [Member Name], please remember to clear your Transformation Ashanti Welfare dues. Thank you — Transformation Ashanti Welfare.' });
+  const [annForm, setAnnForm] = useState({ title: '', message: '', category: 'General' });
 
   async function loadDashboard() {
     const data = await apiFetch('/reports/executive-summary');
