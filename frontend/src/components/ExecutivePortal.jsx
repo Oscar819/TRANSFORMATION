@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { apiFetch, formatGhc } from '../api';
+import MembersTab from './MembersTab';
 import {
   LayoutDashboard, Users, Coins, CreditCard, MessageSquare, ShieldCheck, FileBarChart, LogOut, Download
 } from 'lucide-react';
@@ -387,68 +388,12 @@ export default function ExecutivePortal({ user, onLogout }) {
         )}
 
         {tab === 'members' && (
-          <div style={{ display: 'grid', gap: '1.25rem' }}>
-            {pendingMembers.length > 0 && (
-              <div className="card" style={{ borderColor: '#f59e0b', background: '#fffbeb' }}>
-                <h3 style={{ marginTop: 0, color: '#92400e' }}>Pending Member Approvals ({pendingMembers.length})</h3>
-                <div className="table-wrap">
-                  <table>
-                    <thead><tr><th>Member #</th><th>Full Name</th><th>Phone</th><th>Action</th></tr></thead>
-                    <tbody>
-                      {pendingMembers.map((m) => (
-                        <tr key={m.id}>
-                          <td><code>{m.memberNumber}</code></td>
-                          <td><strong>{m.fullName}</strong></td>
-                          <td>{m.phoneNumber}</td>
-                          <td style={{ display: 'flex', gap: '0.4rem' }}>
-                            <button className="btn btn-primary" style={{ padding: '0.3rem 0.7rem', fontSize: '0.8rem' }} onClick={() => handleApproveMember(m.id)}>Approve</button>
-                            <button className="btn btn-danger" style={{ padding: '0.3rem 0.7rem', fontSize: '0.8rem' }} onClick={() => handleRejectMember(m.id)}>Reject</button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>Register New Member</h3>
-            <form onSubmit={handleRegisterMember} className="form-grid">
-              <div className="field"><label>Full Name *</label><input value={newMember.fullName} onChange={(e) => setNewMember({ ...newMember, fullName: e.target.value })} required /></div>
-              <div className="field"><label>Phone Number *</label><input value={newMember.phoneNumber} onChange={(e) => setNewMember({ ...newMember, phoneNumber: e.target.value })} required /></div>
-              <div className="field"><label>Platform</label><input value={newMember.platform} onChange={(e) => setNewMember({ ...newMember, platform: e.target.value })} /></div>
-              <div className="field"><label>Father&apos;s Name</label><input value={newMember.fathersName} onChange={(e) => setNewMember({ ...newMember, fathersName: e.target.value })} /></div>
-              <div className="field"><label>Mother&apos;s Name</label><input value={newMember.mothersName} onChange={(e) => setNewMember({ ...newMember, mothersName: e.target.value })} /></div>
-              <div className="field"><label>Spouse&apos;s Name</label><input value={newMember.spousesName} onChange={(e) => setNewMember({ ...newMember, spousesName: e.target.value })} /></div>
-              {newMember.children.map((child, idx) => (
-                <div key={idx} style={{ display: 'flex', gap: '0.5rem', alignItems: 'flex-end' }}>
-                  <div className="field" style={{ flex: 2 }}>
-                    <label>Child {idx + 1} Name</label>
-                    <input value={child.childName} onChange={(e) => {
-                      const next = [...newMember.children];
-                      next[idx] = { ...next[idx], childName: e.target.value };
-                      setNewMember({ ...newMember, children: next });
-                    }} />
-                  </div>
-                  <div className="field" style={{ flex: 1 }}>
-                    <label>Age</label>
-                    <input type="number" value={child.childAge} onChange={(e) => {
-                      const next = [...newMember.children];
-                      next[idx] = { ...next[idx], childAge: e.target.value };
-                      setNewMember({ ...newMember, children: next });
-                    }} />
-                  </div>
-                </div>
-              ))}
-              <div className="field" style={{ justifyContent: 'flex-end' }}>
-                <button type="button" className="btn btn-outline" onClick={() => setNewMember({ ...newMember, children: [...newMember.children, { childName: '', childAge: '' }] })}>
-                  + Add Another Child
-                </button>
-              </div>
-              <div className="field" style={{ justifyContent: 'flex-end' }}><button className="btn btn-primary">Register Member</button></div>
-            </form>
-            </div>
-          </div>
+          <MembersTab
+            user={user}
+            notify={notify}
+            notifyError={notifyError}
+            onRefreshDashboard={loadDashboard}
+          />
         )}
 
         {tab === 'dues' && (

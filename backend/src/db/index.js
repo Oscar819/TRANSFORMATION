@@ -38,7 +38,23 @@ async function initDb() {
     await pool.query(`ALTER TABLE program_levies ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Active';`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS position VARCHAR(80) DEFAULT 'Executive';`);
     await pool.query(`ALTER TABLE members DROP CONSTRAINT IF EXISTS members_status_check;`);
-    await pool.query(`ALTER TABLE members ADD CONSTRAINT members_status_check CHECK (status IN ('Active', 'Inactive', 'Pending Approval'));`);
+    await pool.query(`ALTER TABLE members ADD CONSTRAINT members_status_check CHECK (status IN ('Active', 'Inactive', 'Pending Approval', 'Rejected', 'Archived'));`);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS member_edit_requests (
+        id SERIAL PRIMARY KEY,
+        member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
+        requested_by INTEGER NOT NULL REFERENCES users(id),
+        requested_by_name VARCHAR(150) NOT NULL,
+        original_values JSONB NOT NULL,
+        proposed_values JSONB NOT NULL,
+        status VARCHAR(30) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+        reviewed_by INTEGER REFERENCES users(id),
+        reviewed_by_name VARCHAR(150),
+        reviewed_at TIMESTAMPTZ,
+        rejection_reason TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
     await pool.query(`ALTER TABLE member_obligations DROP CONSTRAINT IF EXISTS member_obligations_obligation_type_check;`);
     await pool.query(`ALTER TABLE member_obligations ADD CONSTRAINT member_obligations_obligation_type_check CHECK (obligation_type IN ('welfare_due', 'program_levy', 'registration_fee'));`);
     await pool.query(`

@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const { getPool, withTransaction } = require('../db');
-const { authenticate, requireStaff } = require('../middleware/auth');
+const { authenticate, requireStaff, requireRole } = require('../middleware/auth');
 const { logAudit } = require('../utils/audit');
 const { toCedis } = require('../utils/currency');
 
@@ -299,6 +299,15 @@ async function getMemberFullProfile(memberId) {
     [memberId]
   );
 
+  const { rows: activity } = await db.query(
+    `SELECT id, actor_name, action_type, description, previous_value, new_value, created_at
+     FROM audit_logs
+     WHERE target_id = $1
+     ORDER BY created_at DESC
+     LIMIT 50`,
+    [member.member_number]
+  );
+
   const totalDuePesewas = obligations.reduce((s, o) => s + Number(o.amount_due_pesewas), 0);
   const totalAllocatedPesewas = obligations.reduce((s, o) => s + Number(o.amount_paid_pesewas), 0);
   const totalPaidPesewas = payments
@@ -333,13 +342,18 @@ async function getMemberFullProfile(memberId) {
       ...p,
       amount: toCedis(p.amount_pesewas),
     })),
+    activity,
   };
 }
 
-// List/search members (Staff only)
+// List/search members with pagination & counts (Staff only)
 router.get('/', authenticate, requireStaff, async (req, res, next) => {
   try {
-    const { search = '', status = '' } = req.query;
+    const { search = '', status = '', page = '1', limit = '15' } = req.query;
+    const pageNum = Math.max(1, parseInt(page, 10) || 1);
+    const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 15));
+    const offset = (pageNum - 1) * limitNum;
+
     const params = [];
     const where = [];
 
@@ -350,22 +364,200 @@ router.get('/', authenticate, requireStaff, async (req, res, next) => {
         `(m.member_number ILIKE $${idx} OR m.full_name ILIKE $${idx} OR m.phone_number ILIKE $${idx})`
       );
     }
-    if (status && ['Active', 'Inactive'].includes(status)) {
+    if (status && ['Active', 'Inactive', 'Pending Approval', 'Rejected', 'Archived'].includes(status)) {
       params.push(status);
       where.push(`m.status = $${params.length}`);
     }
 
     const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    const { rows } = await getPool().query(
-      `SELECT m.id, m.member_number, m.full_name, m.phone_number, m.platform,
-              m.date_registered, m.status
-       FROM members m
-       ${whereClause}
-       ORDER BY m.id ASC`,
+    const db = getPool();
+
+    const { rows: countRows } = await db.query(
+      `SELECT COUNT(*) AS total FROM members m ${whereClause}`,
       params
     );
+    const total = Number(countRows[0].total);
 
-    res.json({ members: rows });
+    const { rows } = await db.query(
+      `SELECT m.id, m.member_number, m.full_name, m.phone_number, m.platform,
+              m.date_registered, m.status, m.avatar_url, m.approved_by, m.approved_at
+       FROM members m
+       ${whereClause}
+       ORDER BY m.id DESC
+       LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      [...params, limitNum, offset]
+    );
+
+    const { rows: statsRows } = await db.query(`
+      SELECT
+        COUNT(*) FILTER (WHERE status = 'Active') AS active_count,
+        COUNT(*) FILTER (WHERE status = 'Pending Approval') AS pending_count
+      FROM members
+    `);
+    const { rows: editRows } = await db.query(
+      `SELECT COUNT(*) AS edit_count FROM member_edit_requests WHERE status = 'PENDING'`
+    );
+
+    res.json({
+      members: rows,
+      total,
+      page: pageNum,
+      totalPages: Math.max(1, Math.ceil(total / limitNum)),
+      counts: {
+        active: Number(statsRows[0].active_count),
+        pending: Number(statsRows[0].pending_count),
+        editRequests: Number(editRows[0].edit_count),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// List member edit requests (Staff)
+router.get('/edit-requests/list', authenticate, requireStaff, async (req, res, next) => {
+  try {
+    const { rows } = await getPool().query(
+      `SELECT r.*, m.member_number, m.full_name AS current_full_name
+       FROM member_edit_requests r
+       JOIN members m ON m.id = r.member_id
+       ORDER BY r.created_at DESC`
+    );
+    res.json({ editRequests: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Submit a proposed edit request (Executive or Super Admin) - does NOT overwrite official record
+router.post('/:id/edit-request', authenticate, requireStaff, async (req, res, next) => {
+  try {
+    const targetId = parseInt(req.params.id, 10);
+    const { fullName, phoneNumber, platform, fathersName, mothersName, spousesName } = req.body;
+
+    const { rows: existing } = await getPool().query(`SELECT * FROM members WHERE id = $1`, [targetId]);
+    if (existing.length === 0) return res.status(404).json({ error: 'Member not found' });
+    const prev = existing[0];
+
+    const originalValues = {
+      fullName: prev.full_name,
+      phoneNumber: prev.phone_number,
+      platform: prev.platform,
+      fathersName: prev.fathers_name || '',
+      mothersName: prev.mothers_name || '',
+      spousesName: prev.spouses_name || '',
+    };
+    const proposedValues = {
+      fullName: (fullName ?? prev.full_name).trim(),
+      phoneNumber: (phoneNumber ?? prev.phone_number).trim(),
+      platform: (platform ?? prev.platform).trim(),
+      fathersName: (fathersName ?? prev.fathers_name ?? '').trim(),
+      mothersName: (mothersName ?? prev.mothers_name ?? '').trim(),
+      spousesName: (spousesName ?? prev.spouses_name ?? '').trim(),
+    };
+
+    const { rows } = await getPool().query(
+      `INSERT INTO member_edit_requests (member_id, requested_by, requested_by_name, original_values, proposed_values, status)
+       VALUES ($1, $2, $3, $4, $5, 'PENDING') RETURNING *`,
+      [targetId, req.auth.id, req.auth.fullName, JSON.stringify(originalValues), JSON.stringify(proposedValues)]
+    );
+
+    await logAudit({
+      actorType: 'user',
+      actorId: req.auth.id,
+      actorName: req.auth.fullName,
+      actionType: 'MEMBER_EDIT_REQUESTED',
+      targetType: 'member',
+      targetId: prev.member_number,
+      description: `Submitted edit request for ${prev.full_name} (${prev.member_number}) — Pending Super Admin Approval`,
+      previousValue: originalValues,
+      newValue: proposedValues,
+    });
+
+    res.status(201).json({ editRequest: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Super Admin: Approve edit request
+router.post('/edit-requests/:reqId/approve', authenticate, requireRole('Super Admin'), async (req, res, next) => {
+  try {
+    const reqId = parseInt(req.params.reqId, 10);
+    const result = await withTransaction(async (client) => {
+      const { rows: reqRows } = await client.query(`SELECT * FROM member_edit_requests WHERE id = $1`, [reqId]);
+      if (reqRows.length === 0) throw Object.assign(new Error('Edit request not found'), { status: 404 });
+      const editReq = reqRows[0];
+      if (editReq.status !== 'PENDING') {
+        throw Object.assign(new Error('Edit request already processed'), { status: 400 });
+      }
+
+      const p = editReq.proposed_values;
+      const { rows: memRows } = await client.query(
+        `UPDATE members
+         SET full_name = $1, phone_number = $2, platform = $3, fathers_name = $4, mothers_name = $5, spouses_name = $6, updated_at = NOW()
+         WHERE id = $7 RETURNING member_number, full_name`,
+        [p.fullName, p.phoneNumber, p.platform, p.fathersName || null, p.mothersName || null, p.spousesName || null, editReq.member_id]
+      );
+
+      await client.query(
+        `UPDATE member_edit_requests SET status = 'APPROVED', reviewed_by = $1, reviewed_by_name = $2, reviewed_at = NOW() WHERE id = $3`,
+        [req.auth.id, req.auth.fullName, reqId]
+      );
+
+      await logAudit(
+        {
+          actorType: 'user',
+          actorId: req.auth.id,
+          actorName: req.auth.fullName,
+          actionType: 'MEMBER_EDIT_APPROVED',
+          targetType: 'member',
+          targetId: memRows[0].member_number,
+          description: `Approved edit request #${reqId} for ${memRows[0].full_name} (${memRows[0].member_number})`,
+          previousValue: editReq.original_values,
+          newValue: editReq.proposed_values,
+        },
+        client
+      );
+
+      return memRows[0];
+    });
+    res.json({ member: result });
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    next(err);
+  }
+});
+
+// Super Admin: Reject edit request
+router.post('/edit-requests/:reqId/reject', authenticate, requireRole('Super Admin'), async (req, res, next) => {
+  try {
+    const reqId = parseInt(req.params.reqId, 10);
+    const { reason } = req.body;
+    if (!reason || !reason.trim()) {
+      return res.status(400).json({ error: 'Rejection reason is required' });
+    }
+    const { rows: reqRows } = await getPool().query(`SELECT r.*, m.member_number FROM member_edit_requests r JOIN members m ON m.id = r.member_id WHERE r.id = $1`, [reqId]);
+    if (reqRows.length === 0) return res.status(404).json({ error: 'Edit request not found' });
+    const editReq = reqRows[0];
+    if (editReq.status !== 'PENDING') return res.status(400).json({ error: 'Edit request already processed' });
+
+    await getPool().query(
+      `UPDATE member_edit_requests SET status = 'REJECTED', reviewed_by = $1, reviewed_by_name = $2, reviewed_at = NOW(), rejection_reason = $3 WHERE id = $4`,
+      [req.auth.id, req.auth.fullName, reason.trim(), reqId]
+    );
+
+    await logAudit({
+      actorType: 'user',
+      actorId: req.auth.id,
+      actorName: req.auth.fullName,
+      actionType: 'MEMBER_EDIT_REJECTED',
+      targetType: 'member',
+      targetId: editReq.member_number,
+      description: `Rejected edit request #${reqId} for ${editReq.member_number}. Reason: ${reason.trim()}`,
+    });
+
+    res.json({ message: 'Edit request rejected' });
   } catch (err) {
     next(err);
   }
