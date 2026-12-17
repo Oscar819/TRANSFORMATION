@@ -851,14 +851,14 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
             <h3 style={{ marginTop: 0 }}>Assign Executive Positions &amp; Permissions</h3>
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Username</th><th>Full Name</th><th>Position</th><th>Granted Permissions</th></tr></thead>
+                <thead><tr><th>Member ID</th><th>Member Name</th><th>Position</th><th>Workspace Access</th><th>Granted Permissions</th><th>Action</th></tr></thead>
                 <tbody>
                   {staffList.map((s) => {
                     const perms = Array.isArray(s.permissions) ? s.permissions : [];
                     const allPerms = ['members.view', 'members.manage', 'payments.view', 'payments.record', 'reports.view', 'audit.view', 'sms.send'];
                     return (
                       <tr key={s.id}>
-                        <td><code>{s.username}</code></td>
+                        <td><code>{s.member_number || s.username}</code></td>
                         <td><strong>{s.full_name}</strong></td>
                         <td>
                           <select
@@ -873,31 +873,42 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
                             <option value="Financial Secretary">Financial Secretary</option>
                             <option value="Organizer">Organizer</option>
                             <option value="Executive">Executive</option>
-                            <option value="Super Admin">Super Admin</option>
                           </select>
                         </td>
                         <td>
-                          {s.role === 'Super Admin' ? (
-                            <span className="badge badge-paid">Full System Access</span>
-                          ) : (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                              {allPerms.map((p) => (
-                                <label key={p} style={{ fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: 3, background: '#f8fafc', padding: '0.2rem 0.4rem', borderRadius: 4, border: '1px solid #e2e8f0', cursor: 'pointer' }}>
-                                  <input
-                                    type="checkbox"
-                                    checked={perms.includes(p)}
-                                    onChange={async (e) => {
-                                      const next = e.target.checked ? [...perms, p] : perms.filter((x) => x !== p);
-                                      await apiFetch(`/auth/staff/${s.id}/permissions`, { method: 'PATCH', body: JSON.stringify({ permissions: next }) });
-                                      notify(`Updated permissions for ${s.full_name}`);
-                                      apiFetch('/auth/staff').then((d) => setStaffList(d.staff));
-                                    }}
-                                  />
-                                  {p}
-                                </label>
-                              ))}
-                            </div>
-                          )}
+                          {s.is_active ? <span className="badge badge-paid">Enabled</span> : <span className="badge badge-overdue">Revoked</span>}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                            {allPerms.map((p) => (
+                              <label key={p} style={{ fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: 3, background: '#f8fafc', padding: '0.2rem 0.4rem', borderRadius: 4, border: '1px solid #e2e8f0', cursor: 'pointer' }}>
+                                <input
+                                  type="checkbox"
+                                  checked={perms.includes(p)}
+                                  onChange={async (e) => {
+                                    const next = e.target.checked ? [...perms, p] : perms.filter((x) => x !== p);
+                                    await apiFetch(`/auth/staff/${s.id}/permissions`, { method: 'PATCH', body: JSON.stringify({ permissions: next }) });
+                                    notify(`Updated permissions for ${s.full_name}`);
+                                    apiFetch('/auth/staff').then((d) => setStaffList(d.staff));
+                                  }}
+                                />
+                                {p}
+                              </label>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <button
+                            className={`btn ${s.is_active ? 'btn-danger' : 'btn-primary'}`}
+                            style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem', minHeight: 30 }}
+                            onClick={async () => {
+                              await apiFetch(`/auth/staff/${s.id}/access`, { method: 'PATCH', body: JSON.stringify({ isActive: !s.is_active }) });
+                              notify(`${s.is_active ? 'Revoked' : 'Restored'} workspace access for ${s.full_name}`);
+                              apiFetch('/auth/staff').then((d) => setStaffList(d.staff));
+                            }}
+                          >
+                            {s.is_active ? 'Revoke' : 'Restore'}
+                          </button>
                         </td>
                       </tr>
                     );

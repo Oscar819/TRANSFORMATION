@@ -273,9 +273,12 @@ router.get('/me', authenticate, async (req, res) => {
 router.get('/staff', authenticate, requireRole('Super Admin'), async (req, res, next) => {
   try {
     const { rows } = await getPool().query(
-      `SELECT u.id, u.username, u.full_name, u.email, u.position, u.permissions, u.is_active, r.name AS role
+      `SELECT u.id, u.username, u.full_name, u.email, u.position, u.permissions, u.is_active,
+              r.name AS role, m.member_number
        FROM users u
        JOIN roles r ON r.id = u.role_id
+       LEFT JOIN members m ON m.id = u.member_id
+       WHERE r.name != 'Super Admin'
        ORDER BY u.id ASC`
     );
     res.json({ staff: rows });
@@ -284,20 +287,38 @@ router.get('/staff', authenticate, requireRole('Super Admin'), async (req, res, 
   }
 });
 
-// Super Admin: Assign/update executive position
+const VALID_EXEC_POSITIONS = [
+  'Chairman',
+  'Vice Chairman',
+  'General Secretary',
+  'Treasurer',
+  'Financial Secretary',
+  'Organizer',
+  'Executive',
+];
+
+// Super Admin: Assign/update executive position (never Super Admin)
 router.patch('/staff/:id/position', authenticate, requireRole('Super Admin'), async (req, res, next) => {
   try {
     const staffId = parseInt(req.params.id, 10);
     const { position } = req.body;
-    if (!position || !position.trim()) {
-      return res.status(400).json({ error: 'Position is required' });
+    if (!position || !VALID_EXEC_POSITIONS.includes(position.trim())) {
+      return res.status(400).json({ error: 'Invalid executive position' });
     }
+    const { rows: target } = await getPool().query(
+      `SELECT u.id, u.position, r.name AS role FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = $1`,
+      [staffId]
+    );
+    if (target.length === 0) return res.status(404).json({ error: 'Executive not found' });
+    if (target[0].role === 'Super Admin') {
+      return res.status(403).json({ error: 'Cannot modify Super Admin role through executive management' });
+    }
+
     const { rows } = await getPool().query(
       `UPDATE users SET position = $1, updated_at = NOW() WHERE id = $2
        RETURNING id, username, full_name, position`,
       [position.trim(), staffId]
     );
-    if (rows.length === 0) return res.status(404).json({ error: 'Staff user not found' });
 
     await logAudit({
       actorType: 'user',
@@ -307,8 +328,36 @@ router.patch('/staff/:id/position', authenticate, requireRole('Super Admin'), as
       targetType: 'user',
       targetId: rows[0].username,
       description: `Assigned position "${rows[0].position}" to ${rows[0].full_name}`,
+      previousValue: { position: target[0].position },
+      newValue: { position: rows[0].position },
     });
 
+    res.json({ staff: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Super Admin: Revoke or Restore Executive Workspace access
+router.patch('/staff/:id/access', authenticate, requireRole('Super Admin'), async (req, res, next) => {
+  try {
+    const staffId = parseInt(req.params.id, 10);
+    const { isActive } = req.body;
+    const { rows } = await getPool().query(
+      `UPDATE users SET is_active = $1, updated_at = NOW() WHERE id = $2
+       RETURNING id, username, full_name, is_active`,
+      [Boolean(isActive), staffId]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Executive not found' });
+    await logAudit({
+      actorType: 'user',
+      actorId: req.auth.id,
+      actorName: req.auth.fullName,
+      actionType: isActive ? 'EXECUTIVE_ACCESS_RESTORED' : 'EXECUTIVE_ACCESS_REVOKED',
+      targetType: 'user',
+      targetId: rows[0].username,
+      description: `${isActive ? 'Restored' : 'Revoked'} Executive Workspace access for ${rows[0].full_name}`,
+    });
     res.json({ staff: rows[0] });
   } catch (err) {
     next(err);
