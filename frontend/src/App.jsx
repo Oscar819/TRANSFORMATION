@@ -68,12 +68,16 @@ export default function App() {
     );
   }
 
-  if (user.kind === 'member' || staffAsMember) {
+  const canAccessWorkspace =
+    user.kind === 'staff' &&
+    (user.role === 'Super Admin' || (Array.isArray(user.permissions) && user.permissions.length > 0));
+
+  if (user.kind === 'member' || staffAsMember || !canAccessWorkspace) {
     return (
       <MemberPortal
         user={user}
         onLogout={handleLogout}
-        onSwitchToWorkspace={user.kind === 'staff' ? () => setStaffAsMember(false) : null}
+        onSwitchToWorkspace={canAccessWorkspace ? () => setStaffAsMember(false) : null}
       />
     );
   }
