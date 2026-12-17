@@ -168,6 +168,9 @@ export default function MemberPortal({ user, onLogout, onSwitchToWorkspace }) {
                   <div style={{ fontWeight: 700, fontSize: '1rem' }}>{member.full_name}</div>
                   <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
                     {member.member_number} • <span style={{ color: '#15803d', fontWeight: 600 }}>● {member.status}</span>
+                    {user?.kind === 'staff' && (
+                      <span style={{ color: '#0f5132', fontWeight: 600 }}> • {user.role === 'Super Admin' ? 'Super Admin' : `Executive Member — ${user.position || 'Executive'}`}</span>
+                    )}
                   </div>
                 </div>
               </div>

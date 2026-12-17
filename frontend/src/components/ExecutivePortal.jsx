@@ -441,15 +441,17 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
 
             {duesSubTab === 'dues' && (
               <>
-                <div className="card">
-                  <h3 style={{ marginTop: 0 }}>Create Welfare Due (Fixed Amount per Member)</h3>
-                  <form onSubmit={handleCreateDue} className="form-grid">
-                    <div className="field"><label>Title</label><input value={newDue.title} onChange={(e) => setNewDue({ ...newDue, title: e.target.value })} placeholder="e.g. Jan 2027 Welfare Dues" required /></div>
-                    <div className="field"><label>Amount (GH₵)</label><input type="number" step="0.01" value={newDue.amount} onChange={(e) => setNewDue({ ...newDue, amount: e.target.value })} required /></div>
-                    <div className="field"><label>Deadline</label><input type="date" value={newDue.paymentDeadline} onChange={(e) => setNewDue({ ...newDue, paymentDeadline: e.target.value })} required /></div>
-                    <div className="field" style={{ justifyContent: 'flex-end' }}><button className="btn btn-primary">Assign Welfare Due</button></div>
-                  </form>
-                </div>
+                {user.role === 'Super Admin' && (
+                  <div className="card">
+                    <h3 style={{ marginTop: 0 }}>Create Welfare Due (Fixed Amount per Member)</h3>
+                    <form onSubmit={handleCreateDue} className="form-grid">
+                      <div className="field"><label>Title</label><input value={newDue.title} onChange={(e) => setNewDue({ ...newDue, title: e.target.value })} placeholder="e.g. Jan 2027 Welfare Dues" required /></div>
+                      <div className="field"><label>Amount (GH₵)</label><input type="number" step="0.01" value={newDue.amount} onChange={(e) => setNewDue({ ...newDue, amount: e.target.value })} required /></div>
+                      <div className="field"><label>Deadline</label><input type="date" value={newDue.paymentDeadline} onChange={(e) => setNewDue({ ...newDue, paymentDeadline: e.target.value })} required /></div>
+                      <div className="field" style={{ justifyContent: 'flex-end' }}><button className="btn btn-primary">Assign Welfare Due</button></div>
+                    </form>
+                  </div>
+                )}
 
                 <div className="card">
                   <h3 style={{ marginTop: 0 }}>Active Welfare Dues ({dues.length})</h3>
@@ -471,8 +473,9 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
 
             {duesSubTab === 'levies' && (
               <>
-                <div className="card">
-                  <h3 style={{ marginTop: 0 }}>Create Program Levy (Total Cost Split Across Members)</h3>
+                {user.role === 'Super Admin' && (
+                  <div className="card">
+                    <h3 style={{ marginTop: 0 }}>Create Program Levy (Total Cost Split Across Members)</h3>
                   <form onSubmit={handleCreateLevy} className="form-grid">
                     <div className="field"><label>Program Name *</label><input value={newLevy.programName} onChange={(e) => setNewLevy({ ...newLevy, programName: e.target.value })} placeholder="e.g. Annual Welfare Convention" required /></div>
                     <div className="field"><label>Total Program Cost (GH₵)</label><input type="number" step="0.01" value={newLevy.totalCost} onChange={(e) => setNewLevy({ ...newLevy, totalCost: e.target.value })} required /></div>
@@ -491,6 +494,7 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
                     </div>
                   )}
                 </div>
+                )}
 
                 <div className="card">
                   <h3 style={{ marginTop: 0 }}>Published Program Levies ({levies.length})</h3>
