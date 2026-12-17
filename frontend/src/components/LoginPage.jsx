@@ -125,7 +125,7 @@ export default function LoginPage({ onLogin }) {
     <div className="auth-page">
       <div className="auth-card" style={{ maxWidth: 380, padding: '1.6rem' }}>
         <div style={{ textAlign: 'center', marginBottom: '1rem' }}>
-          <img src="/public/logo.jpg" alt="Transformation 108 Foundation" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid #0f5132', marginBottom: '0.4rem' }} />
+          <img src="/logo.jpg" alt="Transformation 108 Foundation" style={{ width: 58, height: 58, borderRadius: '50%', objectFit: 'cover', border: '2px solid #0f5132', marginBottom: '0.4rem' }} />
           <div style={{ fontSize: '0.68rem', fontWeight: 700, color: '#0f5132', letterSpacing: '0.1em' }}>
             TRANSFORMATION 108 FOUNDATION
           </div>

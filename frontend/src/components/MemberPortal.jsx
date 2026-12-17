@@ -71,7 +71,7 @@ export default function MemberPortal({ user, onLogout }) {
       <div className="splash-screen">
         <div className="splash-wheel-wrap">
           <div className="splash-wheel-ring" />
-          <img src="/public/logo.jpg" alt="Transformation 108 Foundation" className="splash-logo" />
+          <img src="/logo.jpg" alt="Transformation 108 Foundation" className="splash-logo" />
         </div>
         <div style={{ fontSize: '0.72rem', letterSpacing: '0.14em', color: '#0f5132', fontWeight: 700 }}>
           TRANSFORMATION 108 FOUNDATION
@@ -112,7 +112,7 @@ export default function MemberPortal({ user, onLogout }) {
       <header className="member-topbar">
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
           <img
-            src="/public/logo.jpg"
+            src="/logo.jpg"
             alt="Logo"
             style={{ width: 34, height: 34, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fbbf24' }}
           />

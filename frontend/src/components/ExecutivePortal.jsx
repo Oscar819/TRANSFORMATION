@@ -220,7 +220,7 @@ export default function ExecutivePortal({ user, onLogout }) {
     <div className="app-shell">
       <aside className="sidebar">
         <div className="sidebar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
-          <img src="/public/logo.jpg" alt="Logo" style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fbbf24' }} />
+          <img src="/logo.jpg" alt="Logo" style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fbbf24' }} />
           <div>
             <h2>TAW Executive</h2>
             <p>{user.fullName}</p>

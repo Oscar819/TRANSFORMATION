@@ -6,7 +6,7 @@ export default function LandingPage({ onGetStarted }) {
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', background: '#f8fafc' }}>
       <header style={{ background: '#0f291e', color: '#fff', padding: '0.85rem 1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <img src="/public/logo.jpg" alt="Transformation 108 Foundation" style={{ width: 42, height: 42, borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }} />
+          <img src="/logo.jpg" alt="Transformation 108 Foundation" style={{ width: 42, height: 42, borderRadius: '50%', objectFit: 'cover', border: '2px solid #fbbf24' }} />
           <div>
             <div style={{ fontSize: '0.72rem', letterSpacing: '0.1em', color: '#fbbf24', fontWeight: 700 }}>
               TRANSFORMATION 108 FOUNDATION

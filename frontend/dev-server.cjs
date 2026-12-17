@@ -46,8 +46,10 @@ const server = http.createServer((req, res) => {
 
   let filePath = path.join(__dirname, urlPath === '/' ? 'index.html' : urlPath);
   if (!fs.existsSync(filePath) || fs.statSync(filePath).isDirectory()) {
-    // Try .jsx extension for extensionless imports
-    if (fs.existsSync(filePath + '.jsx')) {
+    const publicPath = path.join(__dirname, 'public', urlPath);
+    if (fs.existsSync(publicPath) && !fs.statSync(publicPath).isDirectory()) {
+      filePath = publicPath;
+    } else if (fs.existsSync(filePath + '.jsx')) {
       filePath = filePath + '.jsx';
     } else if (fs.existsSync(filePath + '.js')) {
       filePath = filePath + '.js';

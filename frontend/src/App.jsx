@@ -35,7 +35,7 @@ export default function App() {
       <div className="splash-screen">
         <div className="splash-wheel-wrap">
           <div className="splash-wheel-ring" />
-          <img src="/public/logo.jpg" alt="Transformation 108 Foundation" className="splash-logo" />
+          <img src="/logo.jpg" alt="Transformation 108 Foundation" className="splash-logo" />
         </div>
         <div style={{ fontSize: '0.72rem', letterSpacing: '0.14em', color: '#0f5132', fontWeight: 700 }}>
           TRANSFORMATION 108 FOUNDATION
