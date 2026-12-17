@@ -540,6 +540,66 @@ export default function ExecutivePortal({ user, onLogout }) {
                 </div>
               </>
             )}
+
+            {selectedContribution && (
+              <div className="card" style={{ borderColor: 'var(--primary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                  <div>
+                    <h3 style={{ margin: 0 }}>{selectedContribution.contribution.title}</h3>
+                    <div style={{ fontSize: '0.82rem', color: '#64748b' }}>
+                      {selectedContribution.contribution.category} • Deadline: {selectedContribution.contribution.payment_deadline?.slice(0, 10)} • Status: {selectedContribution.contribution.status || 'Active'}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <button className="btn btn-outline" onClick={async () => {
+                      const nextDate = window.prompt('New deadline (YYYY-MM-DD):', selectedContribution.contribution.payment_deadline?.slice(0, 10));
+                      if (!nextDate) return;
+                      await apiFetch(`/${selectedContribution.kind}/${selectedContribution.contribution.id}`, { method: 'PATCH', body: JSON.stringify({ paymentDeadline: nextDate }) });
+                      notify('Deadline extended!');
+                      apiFetch(`/${selectedContribution.kind}/${selectedContribution.contribution.id}`).then((res) => setSelectedContribution({ ...res, kind: selectedContribution.kind }));
+                    }}>Extend Deadline</button>
+                    <button className="btn btn-outline" onClick={async () => {
+                      await apiFetch(`/${selectedContribution.kind}/${selectedContribution.contribution.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'Closed' }) });
+                      notify('Contribution closed.');
+                      setSelectedContribution(null);
+                    }}>Close</button>
+                    <button className="btn btn-outline" onClick={() => setSelectedContribution(null)}>← Back</button>
+                  </div>
+                </div>
+                <div className="card-grid" style={{ marginTop: '1rem' }}>
+                  <div className="card"><div className="card-label">Expected</div><div className="card-value">{formatGhc(selectedContribution.contribution.totalExpected)}</div></div>
+                  <div className="card"><div className="card-label">Collected ({selectedContribution.contribution.percentage}%)</div><div className="card-value" style={{ color: 'var(--success)' }}>{formatGhc(selectedContribution.contribution.totalCollected)}</div></div>
+                  <div className="card"><div className="card-label">Outstanding</div><div className="card-value" style={{ color: 'var(--danger)' }}>{formatGhc(selectedContribution.contribution.outstanding)}</div></div>
+                </div>
+                <div style={{ marginBottom: '0.75rem' }}>
+                  <select value={contribFilter} onChange={(e) => setContribFilter(e.target.value)} style={{ padding: '0.45rem', borderRadius: 8, border: '1px solid #cbd5e1' }}>
+                    <option value="">All Members ({selectedContribution.members.length})</option>
+                    <option value="Paid">Paid</option>
+                    <option value="Paid Ahead">Paid Ahead</option>
+                    <option value="Partially Paid">Partially Paid</option>
+                    <option value="Unpaid">Unpaid</option>
+                    <option value="Overdue">Overdue</option>
+                  </select>
+                </div>
+                <div className="table-wrap">
+                  <table>
+                    <thead><tr><th>Member ID</th><th>Name</th><th>Expected</th><th>Paid</th><th>Outstanding</th><th>Status</th></tr></thead>
+                    <tbody>
+                      {selectedContribution.members.filter((m) => !contribFilter || m.status === contribFilter).map((m) => (
+                        <tr key={m.memberId}>
+                          <td><code>{m.memberNumber}</code></td>
+                          <td><strong>{m.fullName}</strong></td>
+                          <td>{formatGhc(m.expected)}</td>
+                          <td>{formatGhc(m.paid)}</td>
+                          <td>{formatGhc(m.outstanding)}</td>
+                          <td>{statusBadge(m.status)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
