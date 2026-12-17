@@ -251,11 +251,15 @@ export default function MemberPortal({ user, onLogout }) {
               <div key={o.id} className="card" style={{ padding: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
                 <div style={{ minWidth: 0 }}>
                   <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{o.title}</div>
-                  <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: 2 }}>
-                    {o.obligation_type === 'program_levy' ? 'Program Levy' : 'Welfare Due'} • Due {o.due_date?.slice(0, 10)}
+                  <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: 2 }}>
+                    {o.obligation_type === 'program_levy' ? 'Program Levy' : o.obligation_type === 'registration_fee' ? 'Registration Fee' : 'Welfare Due'}
+                    {o.contribution_status === 'Closed' ? ' • Closed' : ''}
+                  </div>
+                  <div style={{ fontSize: '0.73rem', color: '#475569', marginTop: 3 }}>
+                    Starts: <strong>{o.start_date ? `${o.start_date.slice(0, 10)} ${o.start_time || '08:00'}` : 'Not set'}</strong> • Deadline: <strong>{o.due_date?.slice(0, 10)} {o.deadline_time || '23:59'} GMT</strong>
                   </div>
                   <div style={{ fontSize: '0.8rem', marginTop: 4 }}>
-                    Due: <strong>{formatGhc(o.amount_due)}</strong> • Bal: <strong style={{ color: o.remaining > 0 ? '#dc2626' : '#15803d' }}>{formatGhc(o.remaining)}</strong>
+                    Assigned: <strong>{formatGhc(o.amount_due)}</strong> • Paid: <strong>{formatGhc(o.amount_paid)}</strong> • Bal: <strong style={{ color: o.remaining > 0 ? '#dc2626' : '#15803d' }}>{formatGhc(o.remaining)}</strong>
                   </div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem', flexShrink: 0 }}>

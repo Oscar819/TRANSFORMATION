@@ -274,11 +274,17 @@ async function getMemberFullProfile(memberId) {
   );
 
   const { rows: obligations } = await db.query(
-    `SELECT id, obligation_type, welfare_due_id, program_levy_id, title,
-            amount_due_pesewas, amount_paid_pesewas, due_date, status, created_at
-     FROM member_obligations
-     WHERE member_id = $1
-     ORDER BY due_date ASC, id ASC`,
+    `SELECT o.id, o.obligation_type, o.welfare_due_id, o.program_levy_id, o.title,
+            o.amount_due_pesewas, o.amount_paid_pesewas, o.due_date, o.status, o.created_at,
+            COALESCE(wd.start_date, pl.start_date) AS start_date,
+            COALESCE(wd.start_time, pl.start_time) AS start_time,
+            COALESCE(wd.deadline_time, pl.deadline_time) AS deadline_time,
+            COALESCE(wd.status, pl.status, 'Active') AS contribution_status
+     FROM member_obligations o
+     LEFT JOIN welfare_dues wd ON wd.id = o.welfare_due_id
+     LEFT JOIN program_levies pl ON pl.id = o.program_levy_id
+     WHERE o.member_id = $1
+     ORDER BY o.due_date ASC, o.id ASC`,
     [memberId]
   );
 
