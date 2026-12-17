@@ -36,6 +36,7 @@ router.post('/self-register', async (req, res, next) => {
       fathersName = '',
       mothersName = '',
       spousesName = '',
+      children = [],
       pin = '1234',
       paymentMethod = 'Mobile Money',
       paymentReference = '',
@@ -73,6 +74,23 @@ router.post('/self-register', async (req, res, next) => {
         ]
       );
       const member = rows[0];
+
+      if (Array.isArray(children)) {
+        for (const child of children) {
+          if (child && child.childName && child.childName.trim()) {
+            await client.query(
+              `INSERT INTO member_children (member_id, child_name, child_age) VALUES ($1, $2, $3)`,
+              [
+                member.id,
+                child.childName.trim(),
+                child.childAge !== '' && child.childAge !== undefined
+                  ? parseInt(child.childAge, 10)
+                  : null,
+              ]
+            );
+          }
+        }
+      }
 
       await logAudit(
         {
@@ -363,6 +381,8 @@ router.post('/', authenticate, requireStaff, async (req, res, next) => {
       dateRegistered,
       status = 'Active',
       pin = '1234',
+      paymentMethod = 'Cash',
+      paymentReference = '',
     } = req.body;
 
     if (!fullName || !phoneNumber) {
@@ -379,8 +399,8 @@ router.post('/', authenticate, requireStaff, async (req, res, next) => {
       const avatarUrl = `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(fullName.trim())}&backgroundColor=0f5132`;
       const { rows } = await client.query(
         `INSERT INTO members
-          (member_number, full_name, phone_number, platform, fathers_name, mothers_name, spouses_name, date_registered, status, avatar_url, pin_hash)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+          (member_number, full_name, phone_number, platform, fathers_name, mothers_name, spouses_name, date_registered, status, registration_fee_pesewas, registration_payment_method, registration_payment_ref, avatar_url, pin_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 2000, $10, $11, $12, $13)
          RETURNING id, member_number, full_name, phone_number, platform, fathers_name, mothers_name, spouses_name, date_registered, status, avatar_url`,
         [
           memberNumber,
@@ -392,6 +412,8 @@ router.post('/', authenticate, requireStaff, async (req, res, next) => {
           spousesName.trim() || null,
           dateRegistered || new Date().toISOString().slice(0, 10),
           status,
+          paymentMethod,
+          paymentReference.trim() || `CASH-${memberNumber}`,
           avatarUrl,
           pinHash,
         ]

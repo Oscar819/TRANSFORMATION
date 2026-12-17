@@ -7,12 +7,17 @@ export default function LoginPage({ onLogin }) {
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Self-registration
+  // Self-registration (3-step wizard)
+  const [regStep, setRegStep] = useState(1);
   const [reg, setReg] = useState({
     fullName: '',
     phoneNumber: '',
     platform: 'WhatsApp',
     pin: '',
+    fathersName: '',
+    mothersName: '',
+    spousesName: '',
+    children: [{ childName: '', childAge: '' }],
     paymentMethod: 'Mobile Money',
     paymentReference: '',
   });
@@ -113,7 +118,8 @@ export default function LoginPage({ onLogin }) {
       setSuccessMsg(
         `Submitted! Your Member ID is ${data.member.member_number}. Status: Pending Executive Approval.`
       );
-      setReg({ fullName: '', phoneNumber: '', platform: 'WhatsApp', pin: '', paymentMethod: 'Mobile Money', paymentReference: '' });
+      setRegStep(1);
+      setReg({ fullName: '', phoneNumber: '', platform: 'WhatsApp', pin: '', fathersName: '', mothersName: '', spousesName: '', children: [{ childName: '', childAge: '' }], paymentMethod: 'Mobile Money', paymentReference: '' });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -284,22 +290,65 @@ export default function LoginPage({ onLogin }) {
 
         {mode === 'register' && (
           <form onSubmit={handleSelfRegister} style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-            <div style={{ background: '#fef3c7', color: '#92400e', padding: '0.55rem 0.7rem', borderRadius: 8, fontSize: '0.78rem' }}>
-              <strong>Registration Fee: GH₵20.00</strong> — Pay via MoMo/Cash and enter your reference below.
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.72rem', fontWeight: 700, color: '#0f5132', background: '#f0fdf4', padding: '0.45rem 0.7rem', borderRadius: 8 }}>
+              <span style={{ opacity: regStep === 1 ? 1 : 0.45 }}>1. Personal</span>
+              <span style={{ opacity: regStep === 2 ? 1 : 0.45 }}>2. Family &amp; Children</span>
+              <span style={{ opacity: regStep === 3 ? 1 : 0.45 }}>3. Pay GH₵20</span>
             </div>
-            <div className="field"><label>Full Name *</label><input value={reg.fullName} onChange={(e) => setReg({ ...reg, fullName: e.target.value })} required /></div>
-            <div className="field"><label>Phone Number *</label><input value={reg.phoneNumber} onChange={(e) => setReg({ ...reg, phoneNumber: e.target.value })} required /></div>
-            <div className="field"><label>Create 4-Digit PIN *</label><input type="password" value={reg.pin} onChange={(e) => setReg({ ...reg, pin: e.target.value })} required /></div>
-            <div className="field">
-              <label>GH₵20 Payment Method *</label>
-              <select value={reg.paymentMethod} onChange={(e) => setReg({ ...reg, paymentMethod: e.target.value })}>
-                <option>Mobile Money</option><option>Cash</option><option>Bank Transfer</option>
-              </select>
-            </div>
-            <div className="field"><label>Payment Reference / Receipt # *</label><input placeholder="e.g. MOMO-884920" value={reg.paymentReference} onChange={(e) => setReg({ ...reg, paymentReference: e.target.value })} required /></div>
-            <button className="btn btn-primary" disabled={loading} style={{ justifyContent: 'center' }}>
-              {loading ? 'Submitting...' : 'Pay GH₵20 & Submit Registration'}
-            </button>
+
+            {regStep === 1 && (
+              <>
+                <div className="field"><label>Full Name *</label><input value={reg.fullName} onChange={(e) => setReg({ ...reg, fullName: e.target.value })} required /></div>
+                <div className="field"><label>Phone Number *</label><input value={reg.phoneNumber} onChange={(e) => setReg({ ...reg, phoneNumber: e.target.value })} required /></div>
+                <div className="field"><label>Platform</label><input value={reg.platform} onChange={(e) => setReg({ ...reg, platform: e.target.value })} /></div>
+                <div className="field"><label>Create 4-Digit PIN *</label><input type="password" value={reg.pin} onChange={(e) => setReg({ ...reg, pin: e.target.value })} required /></div>
+                <button type="button" className="btn btn-primary" style={{ justifyContent: 'center' }} onClick={() => { if (!reg.fullName || !reg.phoneNumber || !reg.pin) return setError('Please fill Name, Phone, and PIN'); setError(''); setRegStep(2); }}>
+                  Next: Family Details →
+                </button>
+              </>
+            )}
+
+            {regStep === 2 && (
+              <>
+                <div className="field"><label>Father&apos;s Name</label><input value={reg.fathersName} onChange={(e) => setReg({ ...reg, fathersName: e.target.value })} /></div>
+                <div className="field"><label>Mother&apos;s Name</label><input value={reg.mothersName} onChange={(e) => setReg({ ...reg, mothersName: e.target.value })} /></div>
+                <div className="field"><label>Spouse&apos;s Name</label><input value={reg.spousesName} onChange={(e) => setReg({ ...reg, spousesName: e.target.value })} /></div>
+                {reg.children.map((c, idx) => (
+                  <div key={idx} style={{ display: 'flex', gap: '0.4rem' }}>
+                    <div className="field" style={{ flex: 2 }}><label>Child {idx + 1} Name</label><input value={c.childName} onChange={(e) => { const next = [...reg.children]; next[idx] = { ...next[idx], childName: e.target.value }; setReg({ ...reg, children: next }); }} /></div>
+                    <div className="field" style={{ flex: 1 }}><label>Age</label><input type="number" value={c.childAge} onChange={(e) => { const next = [...reg.children]; next[idx] = { ...next[idx], childAge: e.target.value }; setReg({ ...reg, children: next }); }} /></div>
+                  </div>
+                ))}
+                <button type="button" className="btn btn-outline" style={{ fontSize: '0.78rem', minHeight: 34 }} onClick={() => setReg({ ...reg, children: [...reg.children, { childName: '', childAge: '' }] })}>
+                  + Add Child
+                </button>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button type="button" className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setRegStep(1)}>← Back</button>
+                  <button type="button" className="btn btn-primary" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setRegStep(3)}>Next: Payment →</button>
+                </div>
+              </>
+            )}
+
+            {regStep === 3 && (
+              <>
+                <div style={{ background: '#fef3c7', color: '#92400e', padding: '0.55rem 0.7rem', borderRadius: 8, fontSize: '0.78rem' }}>
+                  <strong>Registration Fee: GH₵20.00</strong> — Pay via MoMo/Cash and enter your reference below.
+                </div>
+                <div className="field">
+                  <label>GH₵20 Payment Method *</label>
+                  <select value={reg.paymentMethod} onChange={(e) => setReg({ ...reg, paymentMethod: e.target.value })}>
+                    <option>Mobile Money</option><option>Cash</option><option>Bank Transfer</option>
+                  </select>
+                </div>
+                <div className="field"><label>Payment Reference / Receipt # *</label><input placeholder="e.g. MOMO-884920" value={reg.paymentReference} onChange={(e) => setReg({ ...reg, paymentReference: e.target.value })} required /></div>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button type="button" className="btn btn-outline" style={{ flex: 1, justifyContent: 'center' }} onClick={() => setRegStep(2)}>← Back</button>
+                  <button className="btn btn-primary" disabled={loading} style={{ flex: 2, justifyContent: 'center' }}>
+                    {loading ? 'Submitting...' : 'Pay GH₵20 & Submit'}
+                  </button>
+                </div>
+              </>
+            )}
           </form>
         )}
 
