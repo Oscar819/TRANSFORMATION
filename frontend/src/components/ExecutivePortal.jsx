@@ -848,35 +848,60 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
 
         {tab === 'executives' && user.role === 'Super Admin' && (
           <div className="card">
-            <h3 style={{ marginTop: 0 }}>Assign Executive Positions</h3>
+            <h3 style={{ marginTop: 0 }}>Assign Executive Positions &amp; Permissions</h3>
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Username</th><th>Full Name</th><th>Role</th><th>Current Position</th><th>Assign New Position</th></tr></thead>
+                <thead><tr><th>Username</th><th>Full Name</th><th>Position</th><th>Granted Permissions</th></tr></thead>
                 <tbody>
-                  {staffList.map((s) => (
-                    <tr key={s.id}>
-                      <td><code>{s.username}</code></td>
-                      <td><strong>{s.full_name}</strong></td>
-                      <td>{s.role}</td>
-                      <td><span className="badge badge-ahead">{s.position || s.role}</span></td>
-                      <td>
-                        <select
-                          defaultValue={s.position || 'Executive'}
-                          onChange={(e) => handleUpdatePosition(s.id, e.target.value)}
-                          style={{ padding: '0.35rem 0.5rem', borderRadius: 6, border: '1px solid #cbd5e1' }}
-                        >
-                          <option value="Chairman">Chairman</option>
-                          <option value="Vice Chairman">Vice Chairman</option>
-                          <option value="General Secretary">General Secretary</option>
-                          <option value="Treasurer">Treasurer</option>
-                          <option value="Financial Secretary">Financial Secretary</option>
-                          <option value="Organizer">Organizer</option>
-                          <option value="Executive">Executive</option>
-                          <option value="Super Admin">Super Admin</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
+                  {staffList.map((s) => {
+                    const perms = Array.isArray(s.permissions) ? s.permissions : [];
+                    const allPerms = ['members.view', 'members.manage', 'payments.view', 'payments.record', 'reports.view', 'audit.view', 'sms.send'];
+                    return (
+                      <tr key={s.id}>
+                        <td><code>{s.username}</code></td>
+                        <td><strong>{s.full_name}</strong></td>
+                        <td>
+                          <select
+                            defaultValue={s.position || 'Executive'}
+                            onChange={(e) => handleUpdatePosition(s.id, e.target.value)}
+                            style={{ padding: '0.35rem 0.5rem', borderRadius: 6, border: '1px solid #cbd5e1' }}
+                          >
+                            <option value="Chairman">Chairman</option>
+                            <option value="Vice Chairman">Vice Chairman</option>
+                            <option value="General Secretary">General Secretary</option>
+                            <option value="Treasurer">Treasurer</option>
+                            <option value="Financial Secretary">Financial Secretary</option>
+                            <option value="Organizer">Organizer</option>
+                            <option value="Executive">Executive</option>
+                            <option value="Super Admin">Super Admin</option>
+                          </select>
+                        </td>
+                        <td>
+                          {s.role === 'Super Admin' ? (
+                            <span className="badge badge-paid">Full System Access</span>
+                          ) : (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
+                              {allPerms.map((p) => (
+                                <label key={p} style={{ fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: 3, background: '#f8fafc', padding: '0.2rem 0.4rem', borderRadius: 4, border: '1px solid #e2e8f0', cursor: 'pointer' }}>
+                                  <input
+                                    type="checkbox"
+                                    checked={perms.includes(p)}
+                                    onChange={async (e) => {
+                                      const next = e.target.checked ? [...perms, p] : perms.filter((x) => x !== p);
+                                      await apiFetch(`/auth/staff/${s.id}/permissions`, { method: 'PATCH', body: JSON.stringify({ permissions: next }) });
+                                      notify(`Updated permissions for ${s.full_name}`);
+                                      apiFetch('/auth/staff').then((d) => setStaffList(d.staff));
+                                    }}
+                                  />
+                                  {p}
+                                </label>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

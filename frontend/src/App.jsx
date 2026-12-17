@@ -7,7 +7,12 @@ import ExecutivePortal from './components/ExecutivePortal';
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [showLogin, setShowLogin] = useState(false);
-  const [staffAsMember, setStaffAsMember] = useState(false);
+  const [staffAsMember, setStaffAsMember] = useState(() => {
+    const saved = localStorage.getItem('taw_user');
+    if (!saved) return false;
+    const u = JSON.parse(saved);
+    return u?.kind === 'staff' && u?.role === 'Executive';
+  });
 
   useEffect(() => {
     const t = setTimeout(() => setBooting(false), 650);
@@ -22,6 +27,7 @@ export default function App() {
     localStorage.setItem('taw_token', token);
     localStorage.setItem('taw_user', JSON.stringify(userInfo));
     setUser(userInfo);
+    setStaffAsMember(userInfo.kind === 'staff' && userInfo.role === 'Executive');
   }
 
   function handleLogout() {
