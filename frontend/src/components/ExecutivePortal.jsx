@@ -848,18 +848,31 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
 
         {tab === 'executives' && user.role === 'Super Admin' && (
           <div className="card">
-            <h3 style={{ marginTop: 0 }}>Assign Executive Positions &amp; Permissions</h3>
+            <h3 style={{ marginTop: 0 }}>Executive Positions &amp; Granular Permissions</h3>
+            <p style={{ fontSize: '0.82rem', color: '#64748b', marginTop: 0 }}>
+              Viewing and performing actions are separate permissions. Use a preset or customize individual checkboxes.
+            </p>
             <div className="table-wrap">
               <table>
-                <thead><tr><th>Member ID</th><th>Member Name</th><th>Position</th><th>Workspace Access</th><th>Granted Permissions</th><th>Action</th></tr></thead>
+                <thead><tr><th>Member</th><th>Position</th><th>Access</th><th>Permissions</th><th>Action</th></tr></thead>
                 <tbody>
                   {staffList.map((s) => {
                     const perms = Array.isArray(s.permissions) ? s.permissions : [];
-                    const allPerms = ['members.view', 'members.manage', 'payments.view', 'payments.record', 'reports.view', 'audit.view', 'sms.send'];
+                    const allPerms = [
+                      'members.view', 'members.manage',
+                      'payments.view', 'payments.record', 'payments.reverse',
+                      'reports.view', 'reports.export',
+                      'sms.send', 'announcements.manage',
+                      'audit.view',
+                    ];
+                    const applyPreset = async (presetPerms) => {
+                      await apiFetch(`/auth/staff/${s.id}/permissions`, { method: 'PATCH', body: JSON.stringify({ permissions: presetPerms }) });
+                      notify(`Applied preset to ${s.full_name}`);
+                      apiFetch('/auth/staff').then((d) => setStaffList(d.staff));
+                    };
                     return (
                       <tr key={s.id}>
-                        <td><code>{s.member_number || s.username}</code></td>
-                        <td><strong>{s.full_name}</strong></td>
+                        <td><code>{s.member_number || s.username}</code><br /><strong>{s.full_name}</strong></td>
                         <td>
                           <select
                             defaultValue={s.position || 'Executive'}
@@ -879,9 +892,14 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
                           {s.is_active ? <span className="badge badge-paid">Enabled</span> : <span className="badge badge-overdue">Revoked</span>}
                         </td>
                         <td>
-                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                          <div style={{ display: 'flex', gap: '0.3rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
+                            <button type="button" className="btn btn-outline" style={{ padding: '0.15rem 0.45rem', fontSize: '0.68rem', minHeight: 24 }} onClick={() => applyPreset(['members.view', 'reports.view', 'audit.view'])}>Chairman Preset</button>
+                            <button type="button" className="btn btn-outline" style={{ padding: '0.15rem 0.45rem', fontSize: '0.68rem', minHeight: 24 }} onClick={() => applyPreset(['payments.view', 'payments.record', 'reports.view'])}>Treasurer Preset</button>
+                            <button type="button" className="btn btn-outline" style={{ padding: '0.15rem 0.45rem', fontSize: '0.68rem', minHeight: 24 }} onClick={() => applyPreset([])}>Clear</button>
+                          </div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem' }}>
                             {allPerms.map((p) => (
-                              <label key={p} style={{ fontSize: '0.72rem', display: 'inline-flex', alignItems: 'center', gap: 3, background: '#f8fafc', padding: '0.2rem 0.4rem', borderRadius: 4, border: '1px solid #e2e8f0', cursor: 'pointer' }}>
+                              <label key={p} style={{ fontSize: '0.7rem', display: 'inline-flex', alignItems: 'center', gap: 3, background: '#f8fafc', padding: '0.18rem 0.38rem', borderRadius: 4, border: '1px solid #e2e8f0', cursor: 'pointer' }}>
                                 <input
                                   type="checkbox"
                                   checked={perms.includes(p)}
