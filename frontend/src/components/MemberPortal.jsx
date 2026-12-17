@@ -93,7 +93,7 @@ export default function MemberPortal({ user, onLogout }) {
     );
   }
 
-  const { member, summary, obligations, payments } = data;
+  const { member, summary, obligations, payments, advanceWallet = [] } = data;
 
   const timelineEvents = [
     ...obligations.map((o) => ({
@@ -315,6 +315,39 @@ export default function MemberPortal({ user, onLogout }) {
                   ) : (
                     levyObs.map((o) => renderCard(o, 'Your share of programme cost'))
                   )}
+
+                  {/* My Advance Wallet Section */}
+                  <div className="card" style={{ padding: '0.95rem 1rem', borderLeft: '4px solid #0369a1', marginTop: '0.25rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <span style={{ fontWeight: 700, fontSize: '0.92rem' }}>My Advance Wallet</span>
+                      <span className="badge badge-ahead">Available: {formatGhc(summary.advanceCredit)}</span>
+                    </div>
+                    <p style={{ fontSize: '0.76rem', color: '#64748b', margin: '0.25rem 0 0.65rem' }}>
+                      Money paid ahead and not yet used to settle contributions.
+                    </p>
+                    <div style={{ display: 'flex', gap: '1rem', fontSize: '0.78rem', marginBottom: '0.6rem', flexWrap: 'wrap' }}>
+                      <span>Deposited: <strong>{formatGhc(summary.totalAdvanceDeposited || 0)}</strong></span>
+                      <span>Used: <strong>{formatGhc(summary.totalAdvanceUsed || 0)}</strong></span>
+                      <span>Remaining: <strong style={{ color: '#0369a1' }}>{formatGhc(summary.advanceCredit)}</strong></span>
+                    </div>
+                    {advanceWallet.length === 0 ? (
+                      <div style={{ fontSize: '0.78rem', color: '#64748b' }}>No advance wallet transactions yet.</div>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                        {advanceWallet.slice(0, 5).map((w) => (
+                          <div key={w.id} style={{ fontSize: '0.76rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.35rem', display: 'flex', justifyContent: 'space-between' }}>
+                            <div>
+                              <strong>{formatGhc(w.amount)}</strong> • <code>{w.transactionRef || 'ADV'}</code>
+                              <div style={{ color: '#64748b' }}>{w.notes || 'Advance credit'} • {w.createdAt?.slice(0, 10)}</div>
+                            </div>
+                            <div style={{ textAlign: 'right' }}>
+                              <div>Bal: <strong>{formatGhc(w.remaining)}</strong></div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
                 </>
               );
             })()}

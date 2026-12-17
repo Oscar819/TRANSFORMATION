@@ -299,9 +299,11 @@ async function getMemberFullProfile(memberId) {
   );
 
   const { rows: credits } = await db.query(
-    `SELECT COALESCE(SUM(remaining_pesewas), 0) AS total_credit_pesewas
-     FROM advance_credits
-     WHERE member_id = $1 AND remaining_pesewas > 0`,
+    `SELECT ac.id, ac.amount_pesewas, ac.remaining_pesewas, ac.notes, ac.created_at, p.transaction_ref
+     FROM advance_credits ac
+     LEFT JOIN payments p ON p.id = ac.source_payment_id
+     WHERE ac.member_id = $1
+     ORDER BY ac.created_at DESC`,
     [memberId]
   );
 
@@ -320,7 +322,9 @@ async function getMemberFullProfile(memberId) {
     .filter((p) => !p.is_reversed)
     .reduce((s, p) => s + Number(p.amount_pesewas), 0);
   const outstandingPesewas = Math.max(0, totalDuePesewas - totalAllocatedPesewas);
-  const advanceCreditPesewas = Number(credits[0].total_credit_pesewas || 0);
+  const advanceCreditPesewas = credits.reduce((s, c) => s + Number(c.remaining_pesewas || 0), 0);
+  const totalAdvanceDepositedPesewas = credits.reduce((s, c) => s + Number(c.amount_pesewas || 0), 0);
+  const totalAdvanceUsedPesewas = Math.max(0, totalAdvanceDepositedPesewas - advanceCreditPesewas);
 
   return {
     member: {
@@ -336,7 +340,18 @@ async function getMemberFullProfile(memberId) {
       outstanding: toCedis(outstandingPesewas),
       advanceCreditPesewas,
       advanceCredit: toCedis(advanceCreditPesewas),
+      totalAdvanceDeposited: toCedis(totalAdvanceDepositedPesewas),
+      totalAdvanceUsed: toCedis(totalAdvanceUsedPesewas),
     },
+    advanceWallet: credits.map((c) => ({
+      id: c.id,
+      amount: toCedis(c.amount_pesewas),
+      remaining: toCedis(c.remaining_pesewas),
+      used: toCedis(Math.max(0, Number(c.amount_pesewas) - Number(c.remaining_pesewas))),
+      notes: c.notes,
+      transactionRef: c.transaction_ref,
+      createdAt: c.created_at,
+    })),
     obligations: obligations.map((o) => ({
       ...o,
       amount_due: toCedis(o.amount_due_pesewas),
