@@ -98,31 +98,103 @@ router.get('/executive-summary', authenticate, requireStaff, async (req, res, ne
   }
 });
 
-// Reports endpoint
+// Reports endpoint with filters & full breakdown
 router.get('/summary', authenticate, requireStaff, async (req, res, next) => {
   try {
     const db = getPool();
-    const { rows: duesAgg } = await db.query(
-      `SELECT COALESCE(SUM(amount_due_pesewas), 0) AS due_pesewas,
-              COALESCE(SUM(amount_paid_pesewas), 0) AS paid_pesewas
-       FROM member_obligations WHERE obligation_type = 'welfare_due'`
-    );
-    const { rows: levyAgg } = await db.query(
-      `SELECT COALESCE(SUM(amount_due_pesewas), 0) AS due_pesewas,
-              COALESCE(SUM(amount_paid_pesewas), 0) AS paid_pesewas
-       FROM member_obligations WHERE obligation_type = 'program_levy'`
+    const { from = '', to = '', type = '' } = req.query;
+    const params = [];
+    const where = [`o.obligation_type IN ('welfare_due', 'program_levy')`];
+
+    if (type && ['welfare_due', 'program_levy'].includes(type)) {
+      params.push(type);
+      where.push(`o.obligation_type = $${params.length}`);
+    }
+    if (from) {
+      params.push(from);
+      where.push(`o.due_date >= $${params.length}`);
+    }
+    if (to) {
+      params.push(to);
+      where.push(`o.due_date <= $${params.length}`);
+    }
+
+    const whereClause = `WHERE ${where.join(' AND ')}`;
+
+    const { rows: obs } = await db.query(
+      `SELECT o.obligation_type, o.amount_due_pesewas, o.amount_paid_pesewas, o.status
+       FROM member_obligations o
+       ${whereClause}`,
+      params
     );
 
-    const welfareCollected = Number(duesAgg[0].paid_pesewas);
-    const levyCollected = Number(levyAgg[0].paid_pesewas);
-    const totalOutstanding =
-      Math.max(0, Number(duesAgg[0].due_pesewas) - welfareCollected) +
-      Math.max(0, Number(levyAgg[0].due_pesewas) - levyCollected);
+    let welfareCollected = 0;
+    let levyCollected = 0;
+    let totalOutstanding = 0;
+    let paidCount = 0;
+    let partialCount = 0;
+    let unpaidCount = 0;
+    let overdueCount = 0;
+    let paidAheadCount = 0;
+
+    for (const o of obs) {
+      const due = Number(o.amount_due_pesewas);
+      const paid = Number(o.amount_paid_pesewas);
+      if (o.obligation_type === 'welfare_due') welfareCollected += paid;
+      if (o.obligation_type === 'program_levy') levyCollected += paid;
+      totalOutstanding += Math.max(0, due - paid);
+      if (o.status === 'Paid') paidCount++;
+      else if (o.status === 'Paid Ahead') paidAheadCount++;
+      else if (o.status === 'Partially Paid') partialCount++;
+      else if (o.status === 'Overdue') overdueCount++;
+      else unpaidCount++;
+    }
+
+    const { rows: duesRows } = await db.query(
+      `SELECT d.id, d.title, d.payment_deadline,
+              COUNT(o.id) AS assigned_count,
+              COALESCE(SUM(o.amount_due_pesewas), 0) AS expected_pesewas,
+              COALESCE(SUM(o.amount_paid_pesewas), 0) AS collected_pesewas
+       FROM welfare_dues d
+       LEFT JOIN member_obligations o ON o.welfare_due_id = d.id
+       GROUP BY d.id
+       ORDER BY d.created_at DESC`
+    );
+
+    const { rows: levyRows } = await db.query(
+      `SELECT l.id, l.program_name, l.payment_deadline,
+              COUNT(o.id) AS assigned_count,
+              COALESCE(SUM(o.amount_due_pesewas), 0) AS expected_pesewas,
+              COALESCE(SUM(o.amount_paid_pesewas), 0) AS collected_pesewas
+       FROM program_levies l
+       LEFT JOIN member_obligations o ON o.program_levy_id = l.id
+       GROUP BY l.id
+       ORDER BY l.created_at DESC`
+    );
+
+    const mapBreakdown = (r, nameKey) => {
+      const exp = Number(r.expected_pesewas);
+      const col = Number(r.collected_pesewas);
+      return {
+        id: r.id,
+        title: r[nameKey],
+        deadline: r.payment_deadline,
+        assignedCount: Number(r.assigned_count),
+        expected: toCedis(exp),
+        collected: toCedis(col),
+        outstanding: toCedis(Math.max(0, exp - col)),
+        percentage: exp > 0 ? Math.round((col / exp) * 100) : 0,
+      };
+    };
 
     res.json({
       welfareDuesCollected: toCedis(welfareCollected),
       programLeviesCollected: toCedis(levyCollected),
+      totalCollected: toCedis(welfareCollected + levyCollected),
       totalOutstanding: toCedis(totalOutstanding),
+      breakdown: { paidCount, paidAheadCount, partialCount, unpaidCount, overdueCount },
+      dues: duesRows.map((d) => mapBreakdown(d, 'title')),
+      levies: levyRows.map((l) => mapBreakdown(l, 'program_name')),
     });
   } catch (err) {
     next(err);

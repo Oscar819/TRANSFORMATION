@@ -640,21 +640,60 @@ export default function ExecutivePortal({ user, onLogout }) {
         )}
 
         {tab === 'reports' && reportSummary && (
-          <div className="card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-              <div>
-                <h3 style={{ margin: 0 }}>Financial Collection Reports</h3>
-                <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#64748b' }}>
-                  Clear summary of all welfare dues, program levies, and member payment statuses.
-                </p>
+          <div style={{ display: 'grid', gap: '1.25rem' }}>
+            <div className="card">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                <div>
+                  <h3 style={{ margin: 0 }}>Financial Collection Reports</h3>
+                  <p style={{ margin: '0.2rem 0 0', fontSize: '0.85rem', color: '#64748b' }}>
+                    Calculated from actual database obligations and valid payment allocations (reversed payments excluded).
+                  </p>
+                </div>
+                <button className="btn btn-primary" onClick={handleDownloadCsv}><Download size={16} /> Export CSV</button>
               </div>
-              <button className="btn btn-primary" onClick={handleDownloadCsv}><Download size={16} /> Export CSV</button>
+              <div className="card-grid" style={{ marginTop: '1rem' }}>
+                <div className="card"><div className="card-label">Welfare Dues Collected</div><div className="card-value" style={{ color: 'var(--success)' }}>{formatGhc(reportSummary.welfareDuesCollected)}</div></div>
+                <div className="card"><div className="card-label">Program Levies Collected</div><div className="card-value" style={{ color: 'var(--success)' }}>{formatGhc(reportSummary.programLeviesCollected)}</div></div>
+                <div className="card"><div className="card-label">Total Collected</div><div className="card-value">{formatGhc(reportSummary.totalCollected)}</div></div>
+                <div className="card"><div className="card-label">Total Outstanding</div><div className="card-value" style={{ color: 'var(--danger)' }}>{formatGhc(reportSummary.totalOutstanding)}</div></div>
+              </div>
+              {reportSummary.breakdown && (
+                <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', fontSize: '0.82rem', marginTop: '0.5rem' }}>
+                  <span className="badge badge-paid">Paid: {reportSummary.breakdown.paidCount}</span>
+                  <span className="badge badge-ahead">Paid Ahead: {reportSummary.breakdown.paidAheadCount}</span>
+                  <span className="badge badge-partial">Partially Paid: {reportSummary.breakdown.partialCount}</span>
+                  <span className="badge badge-unpaid">Unpaid: {reportSummary.breakdown.unpaidCount}</span>
+                  <span className="badge badge-overdue">Overdue: {reportSummary.breakdown.overdueCount}</span>
+                </div>
+              )}
             </div>
-            <div className="card-grid" style={{ marginTop: '1rem' }}>
-              <div className="card"><div className="card-label">Welfare Dues Collected</div><div className="card-value" style={{ color: 'var(--success)' }}>{formatGhc(reportSummary.welfareDuesCollected)}</div></div>
-              <div className="card"><div className="card-label">Program Levies Collected</div><div className="card-value" style={{ color: 'var(--success)' }}>{formatGhc(reportSummary.programLeviesCollected)}</div></div>
-              <div className="card"><div className="card-label">Total Collected</div><div className="card-value">{formatGhc(Number(reportSummary.welfareDuesCollected) + Number(reportSummary.programLeviesCollected))}</div></div>
-              <div className="card"><div className="card-label">Total Outstanding</div><div className="card-value" style={{ color: 'var(--danger)' }}>{formatGhc(reportSummary.totalOutstanding)}</div></div>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Welfare Dues Breakdown</h3>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Title</th><th>Assigned</th><th>Expected</th><th>Collected</th><th>Outstanding</th><th>Progress</th></tr></thead>
+                  <tbody>
+                    {(reportSummary.dues || []).map((d) => (
+                      <tr key={d.id}><td><strong>{d.title}</strong></td><td>{d.assignedCount}</td><td>{formatGhc(d.expected)}</td><td>{formatGhc(d.collected)}</td><td>{formatGhc(d.outstanding)}</td><td>{d.percentage}%</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Program Levies Breakdown</h3>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th>Program</th><th>Assigned</th><th>Expected</th><th>Collected</th><th>Outstanding</th><th>Progress</th></tr></thead>
+                  <tbody>
+                    {(reportSummary.levies || []).map((l) => (
+                      <tr key={l.id}><td><strong>{l.title}</strong></td><td>{l.assignedCount}</td><td>{formatGhc(l.expected)}</td><td>{formatGhc(l.collected)}</td><td>{formatGhc(l.outstanding)}</td><td>{l.percentage}%</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
