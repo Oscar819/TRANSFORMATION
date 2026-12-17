@@ -24,11 +24,15 @@ export default function MemberPortal({ user, onLogout }) {
   const [payMsg, setPayMsg] = useState('');
   const [changeText, setChangeText] = useState('');
   const [changeSent, setChangeSent] = useState('');
+  const [announcements, setAnnouncements] = useState([]);
 
   function loadPortal() {
     apiFetch('/members/me/portal')
       .then(setData)
       .catch((err) => setError(err.message));
+    apiFetch('/announcements')
+      .then((d) => setAnnouncements(d.announcements || []))
+      .catch(() => {});
   }
 
   useEffect(() => {
@@ -216,6 +220,26 @@ export default function MemberPortal({ user, onLogout }) {
                   <div className="field"><label>MoMo / Reference</label><input placeholder="e.g. MOMO-12345" value={payRef} onChange={(e) => setPayRef(e.target.value)} /></div>
                   <div className="field"><button className="btn btn-primary" style={{ justifyContent: 'center' }}>Confirm Payment</button></div>
                 </form>
+              </div>
+            )}
+
+            {/* Compact Announcements Section */}
+            {announcements.length > 0 && (
+              <div className="card" style={{ padding: '0.85rem 1rem', borderLeft: '4px solid #fbbf24' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                  <span style={{ fontWeight: 700, fontSize: '0.88rem' }}>📢 Announcements</span>
+                  <span className="badge badge-ahead">{announcements.length} New</span>
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                  {announcements.slice(0, 3).map((a) => (
+                    <div key={a.id} style={{ fontSize: '0.8rem', borderTop: '1px solid #f1f5f9', paddingTop: '0.4rem' }}>
+                      <div style={{ fontWeight: 600 }}>
+                        {a.title} <span style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 400 }}>• {a.category} • {a.created_at?.slice(0, 10)}</span>
+                      </div>
+                      <div style={{ color: '#475569', marginTop: 2 }}>{a.message}</div>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
