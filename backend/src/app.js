@@ -1,4 +1,6 @@
 require('dotenv').config();
+const path = require('path');
+const fs = require('fs');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -26,6 +28,16 @@ function createApp() {
   app.use('/api/payments', paymentRoutes);
   app.use('/api/reports', dashboardRoutes);
   app.use('/api', smsAndAuditRoutes);
+
+  // Serve built frontend when deployed as a single Render Web Service
+  const distDir = path.join(__dirname, '../../frontend/dist');
+  if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get('*', (req, res, next) => {
+      if (req.path.startsWith('/api')) return next();
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
 
   app.use((err, req, res, next) => {
     console.error(err);
