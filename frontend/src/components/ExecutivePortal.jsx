@@ -452,7 +452,29 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
         )}
 
         {tab === 'pending' && (
-          <div className="card">
+          <div style={{ display: 'grid', gap: '1rem' }}>
+            {selectedMember && (
+              <div className="card" style={{ borderColor: 'var(--primary)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <h3 style={{ marginTop: 0 }}>{selectedMember.member.full_name} ({selectedMember.member.member_number})</h3>
+                  <button className="btn btn-outline" onClick={() => setSelectedMember(null)}>Close</button>
+                </div>
+                <div className="form-grid" style={{ fontSize: '0.85rem', marginBottom: '0.75rem', padding: '0.65rem', background: '#f8fafc', borderRadius: 8 }}>
+                  <div><strong>Status:</strong> {selectedMember.member.status}</div>
+                  <div><strong>Phone:</strong> {selectedMember.member.phone_number}</div>
+                  <div><strong>Platform:</strong> {selectedMember.member.platform}</div>
+                  <div><strong>Father:</strong> {selectedMember.member.fathers_name || '—'}</div>
+                  <div><strong>Mother:</strong> {selectedMember.member.mothers_name || '—'}</div>
+                  <div><strong>Spouse:</strong> {selectedMember.member.spouses_name || '—'}</div>
+                </div>
+                {selectedMember.member.children?.length > 0 && (
+                  <p style={{ fontSize: '0.84rem' }}>
+                    <strong>Children:</strong> {selectedMember.member.children.map((c) => `${c.child_name} (${c.child_age ?? 'N/A'})`).join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
+            <div className="card">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
               <h3 style={{ margin: 0 }}>Pending Member Approvals ({pendingMembers.length})</h3>
               <input
@@ -490,6 +512,7 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
                 </table>
               </div>
             )}
+          </div>
           </div>
         )}
 
