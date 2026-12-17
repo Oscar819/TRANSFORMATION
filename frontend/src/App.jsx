@@ -9,7 +9,7 @@ export default function App() {
   const [showLogin, setShowLogin] = useState(false);
 
   useEffect(() => {
-    const t = setTimeout(() => setBooting(false), 350);
+    const t = setTimeout(() => setBooting(false), 650);
     return () => clearTimeout(t);
   }, []);
   const [user, setUser] = useState(() => {
