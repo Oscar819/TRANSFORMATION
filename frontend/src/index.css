@@ -84,6 +84,11 @@ body {
   font-weight: 600;
 }
 
+.exec-mobile-header,
+.exec-mobile-bottom {
+  display: none;
+}
+
 .main-content {
   flex: 1;
   padding: 1.5rem 2rem;
@@ -457,33 +462,52 @@ th {
 @media (max-width: 768px) {
   .app-shell {
     flex-direction: column;
-    padding-bottom: env(safe-area-inset-bottom);
+    padding-bottom: calc(64px + env(safe-area-inset-bottom));
   }
   .sidebar {
-    width: 100%;
-    padding: 0.75rem;
-    flex-direction: row;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    align-items: center;
-    gap: 0.4rem;
-    position: sticky;
-    top: 0;
-    z-index: 20;
-    -webkit-overflow-scrolling: touch;
-  }
-  .sidebar-brand {
     display: none;
   }
-  .nav-btn {
-    width: auto;
-    white-space: nowrap;
-    padding: 0.5rem 0.75rem;
-    font-size: 0.82rem;
-    flex-shrink: 0;
+  .exec-mobile-header {
+    display: flex;
+    position: sticky;
+    top: 0;
+    z-index: 35;
+    background: #0f291e;
+    color: #fff;
+    padding: 0.65rem 0.9rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  }
+  .exec-mobile-drawer {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    right: 0;
+    bottom: 60px;
+    z-index: 34;
+    background: #0f291e;
+    padding: 0.85rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    overflow-y: auto;
+  }
+  .exec-mobile-bottom {
+    display: flex;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 40;
+    background: #0f291e;
+    border-top: 1px solid rgba(255,255,255,0.12);
+    justify-content: space-around;
+    padding: 0.35rem 0 calc(0.35rem + env(safe-area-inset-bottom));
   }
   .main-content {
-    padding: 1rem 0.85rem 2rem;
+    padding: 0.9rem 0.8rem 1.5rem;
   }
   .topbar h1 {
     font-size: 1.1rem !important;

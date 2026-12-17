@@ -3,7 +3,7 @@ import { apiFetch, formatGhc } from '../api';
 import MembersTab from './MembersTab';
 import PaymentsTab from './PaymentsTab';
 import {
-  LayoutDashboard, Users, Coins, CreditCard, MessageSquare, ShieldCheck, FileBarChart, LogOut, Download
+  LayoutDashboard, Users, Coins, CreditCard, MessageSquare, ShieldCheck, FileBarChart, LogOut, Download, Menu, X
 } from 'lucide-react';
 
 function statusBadge(status) {
@@ -19,6 +19,7 @@ function statusBadge(status) {
 
 export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) {
   const [tab, setTab] = useState('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [duesSubTab, setDuesSubTab] = useState('dues'); // 'dues' | 'levies'
   const [summary, setSummary] = useState(null);
   const [search, setSearch] = useState('');
@@ -231,6 +232,49 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
 
   return (
     <div className="app-shell">
+      {/* Mobile Header */}
+      <header className="exec-mobile-header">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+          <img src="/logo.jpg" alt="Logo" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fbbf24' }} />
+          <div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fbbf24' }}>{user.fullName}</div>
+            <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>{user.position || user.role}</div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', borderRadius: 8, padding: '0.45rem', display: 'flex', alignItems: 'center', cursor: 'pointer' }}
+          aria-label="Toggle Menu"
+        >
+          {mobileMenuOpen ? <X size={20} /> : <Menu size={20} />}
+        </button>
+      </header>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div className="exec-mobile-drawer">
+          <button className={`nav-btn ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => { setTab('dashboard'); setMobileMenuOpen(false); }}><LayoutDashboard size={17} /> Dashboard</button>
+          <button className={`nav-btn ${tab === 'pending' ? 'active' : ''}`} onClick={() => { setTab('pending'); setMobileMenuOpen(false); }}><Users size={17} /> Pending Approvals ({pendingMembers.length})</button>
+          <button className={`nav-btn ${tab === 'members' ? 'active' : ''}`} onClick={() => { setTab('members'); setMobileMenuOpen(false); }}><Users size={17} /> Members</button>
+          <button className={`nav-btn ${tab === 'dues' ? 'active' : ''}`} onClick={() => { setTab('dues'); setMobileMenuOpen(false); }}><Coins size={17} /> Dues &amp; Levies</button>
+          <button className={`nav-btn ${tab === 'payments' ? 'active' : ''}`} onClick={() => { setTab('payments'); setMobileMenuOpen(false); }}><CreditCard size={17} /> Payments</button>
+          <button className={`nav-btn ${tab === 'sms' ? 'active' : ''}`} onClick={() => { setTab('sms'); setMobileMenuOpen(false); }}><MessageSquare size={17} /> SMS Center</button>
+          <button className={`nav-btn ${tab === 'announcements' ? 'active' : ''}`} onClick={() => { setTab('announcements'); setMobileMenuOpen(false); }}><MessageSquare size={17} /> Announcements</button>
+          <button className={`nav-btn ${tab === 'audit' ? 'active' : ''}`} onClick={() => { setTab('audit'); setMobileMenuOpen(false); }}><ShieldCheck size={17} /> Audit Trail</button>
+          <button className={`nav-btn ${tab === 'reports' ? 'active' : ''}`} onClick={() => { setTab('reports'); setMobileMenuOpen(false); }}><FileBarChart size={17} /> Reports</button>
+          {user.role === 'Super Admin' && (
+            <button className={`nav-btn ${tab === 'executives' ? 'active' : ''}`} onClick={() => { setTab('executives'); setMobileMenuOpen(false); }}><Users size={17} /> Executives</button>
+          )}
+          {onOpenMemberPortal && (
+            <button className="nav-btn" style={{ background: 'rgba(251, 191, 36, 0.15)', color: '#fbbf24', marginTop: '0.5rem' }} onClick={() => { setMobileMenuOpen(false); onOpenMemberPortal(); }}>
+              <Users size={17} /> My Member Portal
+            </button>
+          )}
+          <button className="nav-btn" onClick={onLogout}><LogOut size={17} /> Sign Out</button>
+        </div>
+      )}
+
       <aside className="sidebar">
         <div className="sidebar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
           <img src="/logo.jpg" alt="Logo" style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fbbf24' }} />
@@ -801,6 +845,22 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
           </div>
         )}
       </main>
+
+      {/* Mobile Bottom Navigation */}
+      <nav className="exec-mobile-bottom">
+        <button className={`bottom-nav-item ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => { setTab('dashboard'); setMobileMenuOpen(false); }}>
+          <LayoutDashboard size={19} /> Home
+        </button>
+        <button className={`bottom-nav-item ${tab === 'members' ? 'active' : ''}`} onClick={() => { setTab('members'); setMobileMenuOpen(false); }}>
+          <Users size={19} /> Members
+        </button>
+        <button className={`bottom-nav-item ${tab === 'payments' ? 'active' : ''}`} onClick={() => { setTab('payments'); setMobileMenuOpen(false); }}>
+          <CreditCard size={19} /> Payments
+        </button>
+        <button className={`bottom-nav-item ${mobileMenuOpen ? 'active' : ''}`} onClick={() => setMobileMenuOpen((v) => !v)}>
+          <Menu size={19} /> More
+        </button>
+      </nav>
     </div>
   );
 }
