@@ -181,21 +181,21 @@ export default function MemberPortal({ user, onLogout }) {
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginTop: '0.5rem' }}>
                 <div>
-                  <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>OUTSTANDING BALANCE</div>
+                  <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>OUTSTANDING CONTRIBUTIONS</div>
                   <div style={{ fontSize: '1.45rem', fontWeight: 800, color: summary.outstanding > 0 ? '#fca5a5' : '#6ee7b7' }}>
                     {formatGhc(summary.outstanding)}
                   </div>
                 </div>
                 <div>
-                  <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>ADVANCE CREDIT</div>
+                  <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>AVAILABLE ADVANCE CREDIT</div>
                   <div style={{ fontSize: '1.45rem', fontWeight: 800, color: '#fbbf24' }}>
                     {formatGhc(summary.advanceCredit)}
                   </div>
                 </div>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.85rem', paddingTop: '0.65rem', borderTop: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem', color: '#cbd5e1' }}>
-                <span>Assigned: <strong>{formatGhc(summary.totalDue)}</strong></span>
-                <span>Total Paid: <strong style={{ color: '#6ee7b7' }}>{formatGhc(summary.totalPaid)}</strong></span>
+                <span>Total Assigned: <strong>{formatGhc(summary.totalDue)}</strong></span>
+                <span>Total Payments Received: <strong style={{ color: '#6ee7b7' }}>{formatGhc(summary.totalPaid)}</strong></span>
               </div>
             </div>
 
