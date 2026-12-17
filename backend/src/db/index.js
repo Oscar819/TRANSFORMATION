@@ -26,6 +26,25 @@ async function initDb() {
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS position VARCHAR(80) DEFAULT 'Executive';`);
     await pool.query(`ALTER TABLE members DROP CONSTRAINT IF EXISTS members_status_check;`);
     await pool.query(`ALTER TABLE members ADD CONSTRAINT members_status_check CHECK (status IN ('Active', 'Inactive', 'Pending Approval'));`);
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS announcements (
+        id SERIAL PRIMARY KEY,
+        title VARCHAR(200) NOT NULL,
+        message TEXT NOT NULL,
+        category VARCHAR(60) DEFAULT 'General',
+        is_published BOOLEAN NOT NULL DEFAULT TRUE,
+        created_by INTEGER REFERENCES users(id),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `);
+    const { rows: annCnt } = await pool.query(`SELECT COUNT(*) AS cnt FROM announcements`);
+    if (Number(annCnt[0].cnt) === 0) {
+      await pool.query(
+        `INSERT INTO announcements (title, message, category, is_published) VALUES
+         ('Upcoming Welfare Meeting — 28 Dec 2026', 'All members are invited to the end-of-year welfare meeting at 2:00 PM.', 'Meeting', TRUE),
+         ('Monthly Welfare Dues Reminder', 'Please clear your December 2026 welfare dues before the deadline.', 'Reminder', TRUE)`
+      );
+    }
   } else {
     isMemoryDb = true;
     const mem = newDb({ autoCreateForeignKeyIndices: true });
