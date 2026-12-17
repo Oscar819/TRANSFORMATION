@@ -68,6 +68,7 @@ const server = http.createServer((req, res) => {
   let content = fs.readFileSync(filePath, 'utf8');
 
   if (ext === '.jsx' || (ext === '.js' && filePath.includes(`${path.sep}src${path.sep}`))) {
+    content = content.replace(/import\s+['"]\.\/index\.css['"];?\s*/g, '');
     content = transform(content, {
       transforms: ['jsx'],
       jsxRuntime: 'classic',
