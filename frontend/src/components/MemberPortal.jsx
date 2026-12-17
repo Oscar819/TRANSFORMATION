@@ -164,12 +164,14 @@ export default function MemberPortal({ user, onLogout, onSwitchToWorkspace }) {
                   alt={member.full_name}
                   style={{ width: 44, height: 44, borderRadius: 12, objectFit: 'cover' }}
                 />
-                <div>
-                  <div style={{ fontWeight: 700, fontSize: '1rem' }}>{member.full_name}</div>
-                  <div style={{ fontSize: '0.78rem', color: '#64748b' }}>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontWeight: 700, fontSize: 'clamp(0.88rem, 3.6vw, 1rem)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {member.full_name}
+                  </div>
+                  <div style={{ fontSize: 'clamp(0.66rem, 2.6vw, 0.76rem)', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {member.member_number} • <span style={{ color: '#15803d', fontWeight: 600 }}>● {member.status}</span>
                     {user?.kind === 'staff' && (
-                      <span style={{ color: '#0f5132', fontWeight: 600 }}> • {user.role === 'Super Admin' ? 'Super Admin' : `Executive Member — ${user.position || 'Executive'}`}</span>
+                      <span style={{ color: '#0f5132', fontWeight: 600 }}> • {user.role === 'Super Admin' ? 'Super Admin' : user.position || 'Executive'}</span>
                     )}
                   </div>
                 </div>
