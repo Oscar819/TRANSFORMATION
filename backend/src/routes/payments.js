@@ -24,18 +24,78 @@ function generateTransactionRef() {
   return `TAW-PAY-${datePart}-${rand}`;
 }
 
-// List recent payments (Staff only)
+// List recent payments with search & filters (Staff only)
 router.get('/', authenticate, requireStaff, async (req, res, next) => {
   try {
+    const { search = '', category = '', method = '', status = '' } = req.query;
+    const params = [];
+    const where = [];
+    if (search.trim()) {
+      params.push(`%${search.trim()}%`);
+      const idx = params.length;
+      where.push(`(m.full_name ILIKE $${idx} OR m.member_number ILIKE $${idx} OR p.transaction_ref ILIKE $${idx})`);
+    }
+    if (category) {
+      params.push(category);
+      where.push(`p.category = $${params.length}`);
+    }
+    if (method) {
+      params.push(method);
+      where.push(`p.payment_method = $${params.length}`);
+    }
+    if (status === 'Completed') where.push(`p.is_reversed = FALSE`);
+    if (status === 'Reversed') where.push(`p.is_reversed = TRUE`);
+
+    const whereClause = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const { rows } = await getPool().query(
-      `SELECT p.*, m.member_number, m.full_name
+      `SELECT p.*, m.member_number, m.full_name, u.full_name AS recorded_by_name
        FROM payments p
        JOIN members m ON m.id = p.member_id
+       LEFT JOIN users u ON u.id = p.recorded_by
+       ${whereClause}
        ORDER BY p.payment_date DESC, p.id DESC
-       LIMIT 200`
+       LIMIT 200`,
+      params
     );
     res.json({
       payments: rows.map((p) => ({ ...p, amount: toCedis(p.amount_pesewas) })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Get single payment details + allocations + advance credit (Staff only)
+router.get('/:id', authenticate, requireStaff, async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const { rows: payRows } = await getPool().query(
+      `SELECT p.*, m.member_number, m.full_name, u.full_name AS recorded_by_name
+       FROM payments p
+       JOIN members m ON m.id = p.member_id
+       LEFT JOIN users u ON u.id = p.recorded_by
+       WHERE p.id = $1`,
+      [id]
+    );
+    if (payRows.length === 0) return res.status(404).json({ error: 'Payment not found' });
+    const payment = payRows[0];
+
+    const { rows: allocs } = await getPool().query(
+      `SELECT a.allocated_pesewas, o.title, o.obligation_type, o.due_date
+       FROM payment_allocations a
+       JOIN member_obligations o ON o.id = a.obligation_id
+       WHERE a.payment_id = $1`,
+      [id]
+    );
+    const { rows: credits } = await getPool().query(
+      `SELECT amount_pesewas, remaining_pesewas FROM advance_credits WHERE source_payment_id = $1`,
+      [id]
+    );
+
+    res.json({
+      payment: { ...payment, amount: toCedis(payment.amount_pesewas) },
+      allocations: allocs.map((a) => ({ ...a, allocated: toCedis(a.allocated_pesewas) })),
+      advanceCredit: credits.length ? toCedis(credits[0].amount_pesewas) : 0,
     });
   } catch (err) {
     next(err);

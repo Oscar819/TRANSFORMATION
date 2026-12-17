@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { apiFetch, formatGhc } from '../api';
 import MembersTab from './MembersTab';
+import PaymentsTab from './PaymentsTab';
 import {
   LayoutDashboard, Users, Coins, CreditCard, MessageSquare, ShieldCheck, FileBarChart, LogOut, Download
 } from 'lucide-react';
@@ -549,62 +550,12 @@ export default function ExecutivePortal({ user, onLogout }) {
         )}
 
         {tab === 'payments' && (
-          <div style={{ display: 'grid', gap: '1.25rem' }}>
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>Record Manual Payment</h3>
-              <form onSubmit={handleRecordPayment} className="form-grid">
-                <div className="field">
-                  <label>Member *</label>
-                  <select value={newPay.memberId} onChange={(e) => setNewPay({ ...newPay, memberId: e.target.value })} required>
-                    <option value="">Select Member...</option>
-                    {(summary?.members || []).map((m) => (
-                      <option key={m.id} value={m.id}>{m.memberNumber} — {m.fullName}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="field">
-                  <label>Category</label>
-                  <select value={newPay.category} onChange={(e) => setNewPay({ ...newPay, category: e.target.value })}>
-                    <option value="general">General (Auto-Allocate)</option>
-                    <option value="welfare_due">Welfare Due</option>
-                    <option value="program_levy">Program Levy</option>
-                  </select>
-                </div>
-                <div className="field"><label>Amount (GH₵) *</label><input type="number" step="0.01" value={newPay.amount} onChange={(e) => setNewPay({ ...newPay, amount: e.target.value })} required /></div>
-                <div className="field"><label>Date *</label><input type="date" value={newPay.paymentDate} onChange={(e) => setNewPay({ ...newPay, paymentDate: e.target.value })} required /></div>
-                <div className="field">
-                  <label>Method</label>
-                  <select value={newPay.paymentMethod} onChange={(e) => setNewPay({ ...newPay, paymentMethod: e.target.value })}>
-                    <option>Mobile Money</option><option>Cash</option><option>Bank Transfer</option><option>Other</option>
-                  </select>
-                </div>
-                <div className="field"><label>Notes</label><input value={newPay.notes} onChange={(e) => setNewPay({ ...newPay, notes: e.target.value })} /></div>
-                <div className="field" style={{ justifyContent: 'flex-end' }}><button className="btn btn-primary">Record Payment</button></div>
-              </form>
-            </div>
-
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>Recent Payments</h3>
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Date</th><th>Ref</th><th>Member</th><th>Method</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
-                  <tbody>
-                    {payments.map((p) => (
-                      <tr key={p.id}>
-                        <td>{p.payment_date?.slice(0, 10)}</td>
-                        <td><code>{p.transaction_ref}</code></td>
-                        <td>{p.member_number} — {p.full_name}</td>
-                        <td>{p.payment_method}</td>
-                        <td>{formatGhc(p.amount)}</td>
-                        <td>{p.is_reversed ? <span className="badge badge-overdue">Reversed</span> : <span className="badge badge-paid">Completed</span>}</td>
-                        <td>{!p.is_reversed && <button className="btn btn-danger" style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} onClick={() => handleReversePayment(p.id)}>Reverse</button>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </div>
+          <PaymentsTab
+            members={summary?.members || []}
+            notify={notify}
+            notifyError={notifyError}
+            onRefreshDashboard={loadDashboard}
+          />
         )}
 
         {tab === 'announcements' && (
