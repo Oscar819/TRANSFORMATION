@@ -243,42 +243,81 @@ export default function MemberPortal({ user, onLogout }) {
               </div>
             )}
 
-            {/* Mobile-Friendly Obligation Cards */}
-            <div style={{ fontWeight: 700, fontSize: '0.95rem', marginTop: '0.25rem' }}>
-              My Dues &amp; Program Levies ({obligations.length})
+            {/* My Contributions — Separated into Welfare Dues & Program Levies */}
+            <div style={{ fontWeight: 700, fontSize: '1rem', marginTop: '0.25rem' }}>
+              My Contributions
             </div>
-            {obligations.map((o) => (
-              <div key={o.id} className="card" style={{ padding: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{o.title}</div>
-                  <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: 2 }}>
-                    {o.obligation_type === 'program_levy' ? 'Program Levy' : o.obligation_type === 'registration_fee' ? 'Registration Fee' : 'Welfare Due'}
-                    {o.contribution_status === 'Closed' ? ' • Closed' : ''}
+            {(() => {
+              const welfareObs = obligations.filter((o) => o.obligation_type === 'welfare_due');
+              const levyObs = obligations.filter((o) => o.obligation_type === 'program_levy');
+              const welfareOut = welfareObs.reduce((s, o) => s + Number(o.remaining || 0), 0);
+              const levyOut = levyObs.reduce((s, o) => s + Number(o.remaining || 0), 0);
+
+              const renderCard = (o, subtitle) => (
+                <div key={o.id} className="card" style={{ padding: '0.9rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.75rem' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{o.title}</div>
+                    <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: 2 }}>{subtitle}</div>
+                    <div style={{ fontSize: '0.73rem', color: '#475569', marginTop: 3 }}>
+                      Starts: <strong>{o.start_date ? `${o.start_date.slice(0, 10)} ${o.start_time || '08:00'}` : 'Not set'}</strong> • Payment Deadline: <strong>{o.due_date?.slice(0, 10)} {o.deadline_time || '23:59'} GMT</strong>
+                    </div>
+                    <div style={{ fontSize: '0.8rem', marginTop: 4 }}>
+                      Amount to Pay: <strong>{formatGhc(o.amount_due)}</strong> • Amount Paid: <strong>{formatGhc(o.amount_paid)}</strong> • Balance Remaining: <strong style={{ color: o.remaining > 0 ? '#dc2626' : '#15803d' }}>{formatGhc(o.remaining)}</strong>
+                    </div>
                   </div>
-                  <div style={{ fontSize: '0.73rem', color: '#475569', marginTop: 3 }}>
-                    Starts: <strong>{o.start_date ? `${o.start_date.slice(0, 10)} ${o.start_time || '08:00'}` : 'Not set'}</strong> • Deadline: <strong>{o.due_date?.slice(0, 10)} {o.deadline_time || '23:59'} GMT</strong>
-                  </div>
-                  <div style={{ fontSize: '0.8rem', marginTop: 4 }}>
-                    Assigned: <strong>{formatGhc(o.amount_due)}</strong> • Paid: <strong>{formatGhc(o.amount_paid)}</strong> • Bal: <strong style={{ color: o.remaining > 0 ? '#dc2626' : '#15803d' }}>{formatGhc(o.remaining)}</strong>
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem', flexShrink: 0 }}>
+                    {statusBadge(o.status)}
+                    {o.remaining > 0 && (
+                      <button
+                        className="btn btn-primary"
+                        style={{ padding: '0.3rem 0.75rem', fontSize: '0.78rem', minHeight: 32 }}
+                        onClick={() => {
+                          setPayingOb(o);
+                          setPayAmount(String(o.remaining));
+                        }}
+                      >
+                        Pay
+                      </button>
+                    )}
                   </div>
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: '0.4rem', flexShrink: 0 }}>
-                  {statusBadge(o.status)}
-                  {o.remaining > 0 && (
-                    <button
-                      className="btn btn-primary"
-                      style={{ padding: '0.3rem 0.75rem', fontSize: '0.78rem', minHeight: 32 }}
-                      onClick={() => {
-                        setPayingOb(o);
-                        setPayAmount(String(o.remaining));
-                      }}
-                    >
-                      Pay
-                    </button>
+              );
+
+              return (
+                <>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
+                    <div className="card" style={{ padding: '0.75rem' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700 }}>WELFARE DUES</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: welfareOut > 0 ? '#dc2626' : '#15803d' }}>{formatGhc(welfareOut)}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Balance Remaining</div>
+                    </div>
+                    <div className="card" style={{ padding: '0.75rem' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700 }}>PROGRAM LEVIES</div>
+                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: levyOut > 0 ? '#dc2626' : '#15803d' }}>{formatGhc(levyOut)}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Balance Remaining</div>
+                    </div>
+                  </div>
+
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f5132', marginTop: '0.25rem' }}>
+                    Welfare Dues ({welfareObs.length})
+                  </div>
+                  {welfareObs.length === 0 ? (
+                    <div className="card" style={{ fontSize: '0.82rem', color: '#64748b' }}>No welfare dues assigned yet.</div>
+                  ) : (
+                    welfareObs.map((o) => renderCard(o, 'Regular welfare contribution'))
                   )}
-                </div>
-              </div>
-            ))}
+
+                  <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f5132', marginTop: '0.25rem' }}>
+                    Program Levies ({levyObs.length})
+                  </div>
+                  {levyObs.length === 0 ? (
+                    <div className="card" style={{ fontSize: '0.82rem', color: '#64748b' }}>No program levies assigned yet.</div>
+                  ) : (
+                    levyObs.map((o) => renderCard(o, 'Your share of programme cost'))
+                  )}
+                </>
+              );
+            })()}
           </>
         )}
 
