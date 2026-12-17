@@ -37,6 +37,15 @@ async function initDb() {
     await pool.query(`ALTER TABLE program_levies ADD COLUMN IF NOT EXISTS deadline_time VARCHAR(10) DEFAULT '23:59';`);
     await pool.query(`ALTER TABLE program_levies ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Active';`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS position VARCHAR(80) DEFAULT 'Executive';`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS member_id INTEGER REFERENCES members(id);`);
+    // Link staff users to their corresponding member record by name/phone if not yet linked
+    await pool.query(`
+      UPDATE users u
+      SET member_id = m.id
+      FROM members m
+      WHERE u.member_id IS NULL
+        AND (LOWER(m.full_name) LIKE LOWER(u.full_name) || '%')
+    `);
     await pool.query(`ALTER TABLE members DROP CONSTRAINT IF EXISTS members_status_check;`);
     await pool.query(`ALTER TABLE members ADD CONSTRAINT members_status_check CHECK (status IN ('Active', 'Inactive', 'Pending Approval', 'Rejected', 'Archived'));`);
     await pool.query(`

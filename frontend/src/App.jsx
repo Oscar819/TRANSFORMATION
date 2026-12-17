@@ -7,6 +7,7 @@ import ExecutivePortal from './components/ExecutivePortal';
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [showLogin, setShowLogin] = useState(false);
+  const [staffAsMember, setStaffAsMember] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setBooting(false), 650);
@@ -61,9 +62,21 @@ export default function App() {
     );
   }
 
-  if (user.kind === 'member') {
-    return <MemberPortal user={user} onLogout={handleLogout} />;
+  if (user.kind === 'member' || staffAsMember) {
+    return (
+      <MemberPortal
+        user={user}
+        onLogout={handleLogout}
+        onSwitchToWorkspace={user.kind === 'staff' ? () => setStaffAsMember(false) : null}
+      />
+    );
   }
 
-  return <ExecutivePortal user={user} onLogout={handleLogout} />;
+  return (
+    <ExecutivePortal
+      user={user}
+      onLogout={handleLogout}
+      onOpenMemberPortal={user.memberId ? () => setStaffAsMember(true) : null}
+    />
+  );
 }

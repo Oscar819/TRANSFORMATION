@@ -17,7 +17,7 @@ function statusBadge(status) {
   return <span className={`badge ${map[status] || 'badge-unpaid'}`}>{status}</span>;
 }
 
-export default function ExecutivePortal({ user, onLogout }) {
+export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) {
   const [tab, setTab] = useState('dashboard');
   const [duesSubTab, setDuesSubTab] = useState('dues'); // 'dues' | 'levies'
   const [summary, setSummary] = useState(null);
@@ -249,7 +249,12 @@ export default function ExecutivePortal({ user, onLogout }) {
         {user.role === 'Super Admin' && (
           <button className={`nav-btn ${tab === 'executives' ? 'active' : ''}`} onClick={() => setTab('executives')}><Users size={17} /> Executives</button>
         )}
-        <div style={{ marginTop: 'auto' }}>
+        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+          {onOpenMemberPortal && (
+            <button className="nav-btn" style={{ background: 'rgba(251, 191, 36, 0.15)', color: '#fbbf24' }} onClick={onOpenMemberPortal}>
+              <Users size={17} /> My Member Portal
+            </button>
+          )}
           <button className="nav-btn" onClick={onLogout}><LogOut size={17} /> Sign Out</button>
         </div>
       </aside>

@@ -1,6 +1,6 @@
 const express = require('express');
 const { getPool, withTransaction } = require('../db');
-const { authenticate, requireStaff } = require('../middleware/auth');
+const { authenticate, requireStaff, requireRole } = require('../middleware/auth');
 const { toPesewas, toCedis, calculateLevyShares, formatGhc } = require('../utils/currency');
 const { logAudit } = require('../utils/audit');
 
@@ -60,7 +60,7 @@ router.get('/dues', authenticate, requireStaff, async (req, res, next) => {
 });
 
 // Create welfare due (Draft or Active) and assign to selected or all active members
-router.post('/dues', authenticate, requireStaff, async (req, res, next) => {
+router.post('/dues', authenticate, requireRole('Super Admin'), async (req, res, next) => {
   try {
     const {
       title,
@@ -187,7 +187,7 @@ router.get('/levies', authenticate, requireStaff, async (req, res, next) => {
 });
 
 // Create & publish program levy
-router.post('/levies', authenticate, requireStaff, async (req, res, next) => {
+router.post('/levies', authenticate, requireRole('Super Admin'), async (req, res, next) => {
   try {
     const {
       programName,
@@ -345,7 +345,7 @@ router.get('/dues/:id', authenticate, requireStaff, async (req, res, next) => {
 });
 
 // Update Welfare Due (extend deadline / close / cancel)
-router.patch('/dues/:id', authenticate, requireStaff, async (req, res, next) => {
+router.patch('/dues/:id', authenticate, requireRole('Super Admin'), async (req, res, next) => {
   try {
     const id = parseInt(req.params.id, 10);
     const { paymentDeadline, status } = req.body;
@@ -427,7 +427,7 @@ router.get('/levies/:id', authenticate, requireStaff, async (req, res, next) => 
 });
 
 // Update Program Levy (extend deadline / close / cancel)
-router.patch('/levies/:id', authenticate, requireStaff, async (req, res, next) => {
+router.patch('/levies/:id', authenticate, requireRole('Super Admin'), async (req, res, next) => {
   try {
     const id = parseInt(req.params.id, 10);
     const { paymentDeadline, status } = req.body;

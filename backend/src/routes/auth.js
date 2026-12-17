@@ -24,7 +24,7 @@ router.post('/staff/login', authLimiter, async (req, res, next) => {
     }
 
     const { rows } = await getPool().query(
-      `SELECT u.id, u.username, u.full_name, u.email, u.password_hash, u.is_active, u.position, r.name AS role_name
+      `SELECT u.id, u.username, u.full_name, u.email, u.password_hash, u.is_active, u.position, u.member_id, r.name AS role_name
        FROM users u
        JOIN roles r ON r.id = u.role_id
        WHERE LOWER(u.username) = LOWER($1)`,
@@ -48,6 +48,7 @@ router.post('/staff/login', authLimiter, async (req, res, next) => {
     const token = signToken({
       kind: 'staff',
       id: user.id,
+      memberId: user.member_id,
       username: user.username,
       fullName: user.full_name,
       role: user.role_name,
@@ -69,6 +70,7 @@ router.post('/staff/login', authLimiter, async (req, res, next) => {
       user: {
         kind: 'staff',
         id: user.id,
+        memberId: user.member_id,
         username: user.username,
         fullName: user.full_name,
         email: user.email,

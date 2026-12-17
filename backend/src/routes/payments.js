@@ -102,11 +102,12 @@ router.get('/:id', authenticate, requireStaff, async (req, res, next) => {
   }
 });
 
-// Member self-payment (General Member pays their own obligation)
+// Member self-payment (General Member, Executive, or Super Admin paying their own obligation)
 router.post('/member-pay', authenticate, async (req, res, next) => {
   try {
-    if (req.auth.kind !== 'member') {
-      return res.status(403).json({ error: 'Member access only' });
+    const memberId = req.auth.kind === 'member' ? req.auth.id : req.auth.memberId;
+    if (!memberId) {
+      return res.status(403).json({ error: 'No member record linked to this account' });
     }
     const { obligationId = null, amount, paymentMethod = 'Mobile Money', externalReference = '' } = req.body;
     if (!amount) return res.status(400).json({ error: 'Amount is required' });
@@ -121,7 +122,7 @@ router.post('/member-pay', authenticate, async (req, res, next) => {
           (transaction_ref, member_id, category, amount_pesewas, payment_date, payment_method, external_reference, notes)
          VALUES ($1, $2, 'general', $3, CURRENT_DATE, $4, $5, 'Member self-service payment')
          RETURNING *`,
-        [transactionRef, req.auth.id, amountPesewas, paymentMethod, externalReference.trim() || null]
+        [transactionRef, memberId, amountPesewas, paymentMethod, externalReference.trim() || null]
       );
       const payment = payRows[0];
 
@@ -129,7 +130,7 @@ router.post('/member-pay', authenticate, async (req, res, next) => {
       if (obligationId) {
         const { rows: obRows } = await client.query(
           `SELECT * FROM member_obligations WHERE id = $1 AND member_id = $2`,
-          [obligationId, req.auth.id]
+          [obligationId, memberId]
         );
         if (obRows.length > 0) {
           const ob = obRows[0];
@@ -156,7 +157,7 @@ router.post('/member-pay', authenticate, async (req, res, next) => {
           `SELECT * FROM member_obligations
            WHERE member_id = $1 AND amount_paid_pesewas < amount_due_pesewas
            ORDER BY due_date ASC, id ASC`,
-          [req.auth.id]
+          [memberId]
         );
         for (const ob of openObs) {
           if (remainingPesewas <= 0) break;
@@ -180,19 +181,19 @@ router.post('/member-pay', authenticate, async (req, res, next) => {
         await client.query(
           `INSERT INTO advance_credits (member_id, source_payment_id, amount_pesewas, remaining_pesewas, notes)
            VALUES ($1, $2, $3, $3, $4)`,
-          [req.auth.id, payment.id, remainingPesewas, `Advance credit from ${payment.transaction_ref}`]
+          [memberId, payment.id, remainingPesewas, `Advance credit from ${payment.transaction_ref}`]
         );
       }
 
       await logAudit(
         {
-          actorType: 'member',
+          actorType: req.auth.kind === 'member' ? 'member' : 'user',
           actorId: req.auth.id,
           actorName: req.auth.fullName,
           actionType: 'PAYMENT_RECORDED',
           targetType: 'payment',
           targetId: payment.transaction_ref,
-          description: `Member ${req.auth.memberNumber} paid ${formatGhc(amountPesewas)} via ${paymentMethod}`,
+          description: `Member ${req.auth.memberNumber || req.auth.username} paid ${formatGhc(amountPesewas)} via ${paymentMethod}`,
         },
         client
       );

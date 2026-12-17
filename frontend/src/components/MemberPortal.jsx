@@ -13,7 +13,7 @@ function statusBadge(status) {
   return <span className={`badge ${map[status] || 'badge-unpaid'}`}>{status}</span>;
 }
 
-export default function MemberPortal({ user, onLogout }) {
+export default function MemberPortal({ user, onLogout, onSwitchToWorkspace }) {
   const [tab, setTab] = useState('dashboard');
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
@@ -129,12 +129,22 @@ export default function MemberPortal({ user, onLogout }) {
             </div>
           </div>
         </div>
-        <button
-          onClick={onLogout}
-          style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', borderRadius: 8, padding: '0.4rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}
-        >
-          <LogOut size={14} /> Exit
-        </button>
+        <div style={{ display: 'flex', gap: '0.4rem' }}>
+          {onSwitchToWorkspace && (
+            <button
+              onClick={onSwitchToWorkspace}
+              style={{ background: '#fbbf24', border: 'none', color: '#0f172a', borderRadius: 8, padding: '0.4rem 0.65rem', fontSize: '0.75rem', fontWeight: 700, cursor: 'pointer' }}
+            >
+              Executive View
+            </button>
+          )}
+          <button
+            onClick={onLogout}
+            style={{ background: 'rgba(255,255,255,0.1)', border: 'none', color: '#fff', borderRadius: 8, padding: '0.4rem 0.65rem', fontSize: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.3rem', cursor: 'pointer' }}
+          >
+            <LogOut size={14} /> Exit
+          </button>
+        </div>
       </header>
 
       <main className="member-body">

@@ -241,13 +241,14 @@ router.post('/me/profile-change-request', authenticate, async (req, res, next) =
   }
 });
 
-// Get current member's own portal data (General Member)
+// Get current member's own portal data (General Member, Executive, or Super Admin)
 router.get('/me/portal', authenticate, async (req, res, next) => {
   try {
-    if (req.auth.kind !== 'member') {
-      return res.status(403).json({ error: 'Member portal access only' });
+    const memberId = req.auth.kind === 'member' ? req.auth.id : req.auth.memberId;
+    if (!memberId) {
+      return res.status(404).json({ error: 'No member record linked to this account' });
     }
-    const data = await getMemberFullProfile(req.auth.id);
+    const data = await getMemberFullProfile(memberId);
     if (!data) return res.status(404).json({ error: 'Member not found' });
     res.json(data);
   } catch (err) {
