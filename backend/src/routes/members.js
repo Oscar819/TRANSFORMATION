@@ -147,9 +147,9 @@ router.post('/:id/approve', authenticate, requireStaff, async (req, res, next) =
       const prev = prevRows[0];
 
       const { rows } = await client.query(
-        `UPDATE members SET status = 'Active', updated_at = NOW() WHERE id = $1
-         RETURNING id, member_number, full_name, phone_number, status`,
-        [targetId]
+        `UPDATE members SET status = 'Active', approved_by = $1, approved_at = NOW(), updated_at = NOW() WHERE id = $2
+         RETURNING id, member_number, full_name, phone_number, status, approved_by, approved_at`,
+        [req.auth.fullName, targetId]
       );
 
       await logAudit(
@@ -188,9 +188,9 @@ router.post('/:id/reject', authenticate, requireStaff, async (req, res, next) =>
       const prev = prevRows[0];
 
       const { rows } = await client.query(
-        `UPDATE members SET status = 'Inactive', updated_at = NOW() WHERE id = $1
+        `UPDATE members SET status = 'Inactive', rejected_by = $1, rejected_at = NOW(), rejection_reason = $2, updated_at = NOW() WHERE id = $3
          RETURNING id, member_number, full_name, status`,
-        [targetId]
+        [req.auth.fullName, reason, targetId]
       );
 
       await logAudit(
@@ -259,7 +259,9 @@ async function getMemberFullProfile(memberId) {
   const db = getPool();
   const { rows: memberRows } = await db.query(
     `SELECT id, member_number, full_name, phone_number, platform, fathers_name,
-            mothers_name, spouses_name, date_registered, status, avatar_url, created_at
+            mothers_name, spouses_name, date_registered, status, avatar_url,
+            registration_fee_pesewas, registration_payment_method, registration_payment_ref,
+            approved_by, approved_at, rejected_by, rejected_at, rejection_reason, created_at
      FROM members WHERE id = $1`,
     [memberId]
   );

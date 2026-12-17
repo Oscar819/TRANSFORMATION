@@ -288,4 +288,150 @@ router.post('/levies', authenticate, requireStaff, async (req, res, next) => {
   }
 });
 
+// Get single Welfare Due details + member breakdown
+router.get('/dues/:id', authenticate, requireStaff, async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const { rows: dueRows } = await getPool().query(`SELECT * FROM welfare_dues WHERE id = $1`, [id]);
+    if (dueRows.length === 0) return res.status(404).json({ error: 'Welfare due not found' });
+    const due = dueRows[0];
+    const { rows: obs } = await getPool().query(
+      `SELECT o.*, m.member_number, m.full_name, m.phone_number
+       FROM member_obligations o
+       JOIN members m ON m.id = o.member_id
+       WHERE o.welfare_due_id = $1
+       ORDER BY m.full_name ASC`,
+      [id]
+    );
+    const totalExpected = obs.reduce((s, o) => s + Number(o.amount_due_pesewas), 0);
+    const totalCollected = obs.reduce((s, o) => s + Number(o.amount_paid_pesewas), 0);
+    res.json({
+      contribution: {
+        ...due,
+        category: 'Welfare Due',
+        amount: toCedis(due.amount_pesewas),
+        totalExpected: toCedis(totalExpected),
+        totalCollected: toCedis(totalCollected),
+        outstanding: toCedis(Math.max(0, totalExpected - totalCollected)),
+        percentage: totalExpected > 0 ? Math.round((totalCollected / totalExpected) * 100) : 0,
+      },
+      members: obs.map((o) => ({
+        memberId: o.member_id,
+        memberNumber: o.member_number,
+        fullName: o.full_name,
+        phoneNumber: o.phone_number,
+        expected: toCedis(o.amount_due_pesewas),
+        paid: toCedis(o.amount_paid_pesewas),
+        outstanding: toCedis(Math.max(0, Number(o.amount_due_pesewas) - Number(o.amount_paid_pesewas))),
+        status: o.status,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update Welfare Due (extend deadline / close / cancel)
+router.patch('/dues/:id', authenticate, requireStaff, async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const { paymentDeadline, status } = req.body;
+    const { rows: prevRows } = await getPool().query(`SELECT * FROM welfare_dues WHERE id = $1`, [id]);
+    if (prevRows.length === 0) return res.status(404).json({ error: 'Welfare due not found' });
+    const prev = prevRows[0];
+    const { rows } = await getPool().query(
+      `UPDATE welfare_dues SET payment_deadline = COALESCE($1, payment_deadline), status = COALESCE($2, status) WHERE id = $3 RETURNING *`,
+      [paymentDeadline || null, status || null, id]
+    );
+    await logAudit({
+      actorType: 'user',
+      actorId: req.auth.id,
+      actorName: req.auth.fullName,
+      actionType: 'DUES_UPDATED',
+      targetType: 'welfare_due',
+      targetId: id,
+      description: `Updated welfare due "${prev.title}"`,
+      previousValue: { paymentDeadline: prev.payment_deadline, status: prev.status },
+      newValue: { paymentDeadline: rows[0].payment_deadline, status: rows[0].status },
+    });
+    res.json({ due: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Get single Program Levy details + member breakdown
+router.get('/levies/:id', authenticate, requireStaff, async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const { rows: levyRows } = await getPool().query(`SELECT * FROM program_levies WHERE id = $1`, [id]);
+    if (levyRows.length === 0) return res.status(404).json({ error: 'Program levy not found' });
+    const levy = levyRows[0];
+    const { rows: obs } = await getPool().query(
+      `SELECT o.*, m.member_number, m.full_name, m.phone_number
+       FROM member_obligations o
+       JOIN members m ON m.id = o.member_id
+       WHERE o.program_levy_id = $1
+       ORDER BY m.full_name ASC`,
+      [id]
+    );
+    const totalExpected = obs.reduce((s, o) => s + Number(o.amount_due_pesewas), 0);
+    const totalCollected = obs.reduce((s, o) => s + Number(o.amount_paid_pesewas), 0);
+    res.json({
+      contribution: {
+        ...levy,
+        title: levy.program_name,
+        category: 'Program Levy',
+        totalCost: toCedis(levy.total_cost_pesewas),
+        amount: toCedis(levy.base_share_pesewas),
+        totalExpected: toCedis(totalExpected),
+        totalCollected: toCedis(totalCollected),
+        outstanding: toCedis(Math.max(0, totalExpected - totalCollected)),
+        percentage: totalExpected > 0 ? Math.round((totalCollected / totalExpected) * 100) : 0,
+      },
+      members: obs.map((o) => ({
+        memberId: o.member_id,
+        memberNumber: o.member_number,
+        fullName: o.full_name,
+        phoneNumber: o.phone_number,
+        expected: toCedis(o.amount_due_pesewas),
+        paid: toCedis(o.amount_paid_pesewas),
+        outstanding: toCedis(Math.max(0, Number(o.amount_due_pesewas) - Number(o.amount_paid_pesewas))),
+        status: o.status,
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Update Program Levy (extend deadline / close / cancel)
+router.patch('/levies/:id', authenticate, requireStaff, async (req, res, next) => {
+  try {
+    const id = parseInt(req.params.id, 10);
+    const { paymentDeadline, status } = req.body;
+    const { rows: prevRows } = await getPool().query(`SELECT * FROM program_levies WHERE id = $1`, [id]);
+    if (prevRows.length === 0) return res.status(404).json({ error: 'Program levy not found' });
+    const prev = prevRows[0];
+    const { rows } = await getPool().query(
+      `UPDATE program_levies SET payment_deadline = COALESCE($1, payment_deadline), status = COALESCE($2, status) WHERE id = $3 RETURNING *`,
+      [paymentDeadline || null, status || null, id]
+    );
+    await logAudit({
+      actorType: 'user',
+      actorId: req.auth.id,
+      actorName: req.auth.fullName,
+      actionType: 'LEVY_UPDATED',
+      targetType: 'program_levy',
+      targetId: id,
+      description: `Updated program levy "${prev.program_name}"`,
+      previousValue: { paymentDeadline: prev.payment_deadline, status: prev.status },
+      newValue: { paymentDeadline: rows[0].payment_deadline, status: rows[0].status },
+    });
+    res.json({ levy: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

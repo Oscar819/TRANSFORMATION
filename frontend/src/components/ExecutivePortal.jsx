@@ -22,6 +22,11 @@ export default function ExecutivePortal({ user, onLogout }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [selectedMember, setSelectedMember] = useState(null);
+  const [memberSubTab, setMemberSubTab] = useState('profile');
+  const [editingMember, setEditingMember] = useState(false);
+  const [editForm, setEditForm] = useState({});
+  const [selectedContribution, setSelectedContribution] = useState(null);
+  const [contribFilter, setContribFilter] = useState('');
   const [flash, setFlash] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [staffList, setStaffList] = useState([]);
@@ -484,7 +489,9 @@ export default function ExecutivePortal({ user, onLogout }) {
                       <thead><tr><th>Title</th><th>Amount</th><th>Deadline</th><th>Assigned</th><th>Collected</th></tr></thead>
                       <tbody>
                         {dues.map((d) => (
-                          <tr key={d.id}><td><strong>{d.title}</strong></td><td>{formatGhc(d.amount)}</td><td>{d.payment_deadline?.slice(0, 10)}</td><td>{d.assigned_count}</td><td>{formatGhc(d.totalCollected)}</td></tr>
+                          <tr key={d.id} style={{ cursor: 'pointer' }} onClick={() => apiFetch(`/dues/${d.id}`).then((res) => setSelectedContribution({ ...res, kind: 'dues' }))}>
+                        <td><strong>{d.title}</strong></td><td>{formatGhc(d.amount)}</td><td>{d.payment_deadline?.slice(0, 10)}</td><td>{d.assigned_count}</td><td>{formatGhc(d.totalCollected)}</td>
+                      </tr>
                         ))}
                       </tbody>
                     </table>
@@ -523,7 +530,9 @@ export default function ExecutivePortal({ user, onLogout }) {
                       <thead><tr><th>Program</th><th>Total Cost</th><th>Per Member</th><th>Deadline</th><th>Collected</th></tr></thead>
                       <tbody>
                         {levies.map((l) => (
-                          <tr key={l.id}><td><strong>{l.program_name}</strong></td><td>{formatGhc(l.totalCost)}</td><td>{formatGhc(l.baseShare)}</td><td>{l.payment_deadline?.slice(0, 10)}</td><td>{formatGhc(l.totalCollected)}</td></tr>
+                          <tr key={l.id} style={{ cursor: 'pointer' }} onClick={() => apiFetch(`/levies/${l.id}`).then((res) => setSelectedContribution({ ...res, kind: 'levies' }))}>
+                        <td><strong>{l.program_name}</strong></td><td>{formatGhc(l.totalCost)}</td><td>{formatGhc(l.baseShare)}</td><td>{l.payment_deadline?.slice(0, 10)}</td><td>{formatGhc(l.totalCollected)}</td>
+                      </tr>
                         ))}
                       </tbody>
                     </table>
