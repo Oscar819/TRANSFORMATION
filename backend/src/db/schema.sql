@@ -98,7 +98,7 @@ CREATE TABLE IF NOT EXISTS program_levies (
 CREATE TABLE IF NOT EXISTS member_obligations (
   id SERIAL PRIMARY KEY,
   member_id INTEGER NOT NULL REFERENCES members(id) ON DELETE CASCADE,
-  obligation_type VARCHAR(20) NOT NULL CHECK (obligation_type IN ('welfare_due', 'program_levy')),
+  obligation_type VARCHAR(20) NOT NULL CHECK (obligation_type IN ('welfare_due', 'program_levy', 'registration_fee')),
   welfare_due_id INTEGER REFERENCES welfare_dues(id) ON DELETE CASCADE,
   program_levy_id INTEGER REFERENCES program_levies(id) ON DELETE CASCADE,
   title VARCHAR(200) NOT NULL,

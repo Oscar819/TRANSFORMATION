@@ -116,7 +116,7 @@ export default function LoginPage({ onLogin }) {
         body: JSON.stringify({ ...reg, registrationFee: 20 }),
       });
       setSuccessMsg(
-        `Submitted! Your Member ID is ${data.member.member_number}. Status: Pending Executive Approval.`
+        `Your registration has been submitted successfully and is awaiting executive approval.\n\nYour Member ID: ${data.member.member_number}\n\nYou will be able to access your member account once your registration has been approved.`
       );
       setRegStep(1);
       setReg({ fullName: '', phoneNumber: '', platform: 'WhatsApp', pin: '', fathersName: '', mothersName: '', spousesName: '', children: [{ childName: '', childAge: '' }], paymentMethod: 'Mobile Money', paymentReference: '' });

@@ -229,6 +229,9 @@ export default function ExecutivePortal({ user, onLogout }) {
           </div>
         </div>
         <button className={`nav-btn ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => setTab('dashboard')}><LayoutDashboard size={17} /> Dashboard</button>
+        <button className={`nav-btn ${tab === 'pending' ? 'active' : ''}`} onClick={() => setTab('pending')}>
+          <Users size={17} /> Pending Approvals {pendingMembers.length > 0 && <span className="badge badge-partial" style={{ marginLeft: 'auto' }}>{pendingMembers.length}</span>}
+        </button>
         <button className={`nav-btn ${tab === 'members' ? 'active' : ''}`} onClick={() => setTab('members')}><Users size={17} /> Members</button>
         <button className={`nav-btn ${tab === 'dues' ? 'active' : ''}`} onClick={() => setTab('dues')}><Coins size={17} /> Dues &amp; Levies</button>
         <button className={`nav-btn ${tab === 'payments' ? 'active' : ''}`} onClick={() => setTab('payments')}><CreditCard size={17} /> Payments</button>
@@ -255,6 +258,7 @@ export default function ExecutivePortal({ user, onLogout }) {
           <>
             <div className="card-grid">
               <div className="card"><div className="card-label">Active Members</div><div className="card-value">{summary.cards.totalActiveMembers}</div></div>
+              <div className="card" style={{ cursor: 'pointer' }} onClick={() => setTab('pending')}><div className="card-label">Pending Approvals</div><div className="card-value" style={{ color: summary.cards.pendingApprovalsCount > 0 ? '#d97706' : 'inherit' }}>{summary.cards.pendingApprovalsCount || 0}</div></div>
               <div className="card"><div className="card-label">Expected Contributions</div><div className="card-value">{formatGhc(summary.cards.totalExpected)}</div></div>
               <div className="card"><div className="card-label">Total Collected</div><div className="card-value" style={{ color: 'var(--success)' }}>{formatGhc(summary.cards.totalCollected)}</div></div>
               <div className="card"><div className="card-label">Outstanding</div><div className="card-value" style={{ color: 'var(--danger)' }}>{formatGhc(summary.cards.totalOutstanding)}</div></div>
@@ -310,22 +314,71 @@ export default function ExecutivePortal({ user, onLogout }) {
 
             {selectedMember && (
               <div className="card" style={{ marginTop: '1rem', borderColor: 'var(--primary)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <h3 style={{ marginTop: 0 }}>{selectedMember.member.full_name} ({selectedMember.member.member_number})</h3>
                   <button className="btn btn-outline" onClick={() => setSelectedMember(null)}>Close</button>
                 </div>
-                <p>Advance Credit: <strong>{formatGhc(selectedMember.summary.advanceCredit)}</strong> | Outstanding: <strong>{formatGhc(selectedMember.summary.outstanding)}</strong></p>
+                <div className="form-grid" style={{ fontSize: '0.85rem', marginBottom: '0.75rem', padding: '0.65rem', background: '#f8fafc', borderRadius: 8 }}>
+                  <div><strong>Status:</strong> {selectedMember.member.status}</div>
+                  <div><strong>Phone:</strong> {selectedMember.member.phone_number}</div>
+                  <div><strong>Platform:</strong> {selectedMember.member.platform}</div>
+                  <div><strong>Father:</strong> {selectedMember.member.fathers_name || '—'}</div>
+                  <div><strong>Mother:</strong> {selectedMember.member.mothers_name || '—'}</div>
+                  <div><strong>Spouse:</strong> {selectedMember.member.spouses_name || '—'}</div>
+                </div>
+                {selectedMember.member.children?.length > 0 && (
+                  <p style={{ fontSize: '0.84rem' }}>
+                    <strong>Children:</strong> {selectedMember.member.children.map((c) => `${c.child_name} (${c.child_age ?? 'N/A'})`).join(', ')}
+                  </p>
+                )}
+                <p style={{ fontSize: '0.88rem' }}>
+                  Assigned: <strong>{formatGhc(selectedMember.summary.totalDue)}</strong> | Paid: <strong>{formatGhc(selectedMember.summary.totalPaid)}</strong> | Outstanding: <strong>{formatGhc(selectedMember.summary.outstanding)}</strong> | Advance Credit: <strong>{formatGhc(selectedMember.summary.advanceCredit)}</strong>
+                </p>
+                <h4>Payment History</h4>
+                {selectedMember.payments.length === 0 ? (
+                  <p style={{ color: '#64748b', fontSize: '0.85rem' }}>No payments recorded yet.</p>
+                ) : (
+                  <table>
+                    <thead><tr><th>Date</th><th>Reference</th><th>Method</th><th>Notes</th><th>Amount</th><th>Status</th></tr></thead>
+                    <tbody>
+                      {selectedMember.payments.map((p) => (
+                        <tr key={p.id}><td>{p.payment_date?.slice(0, 10)}</td><td><code>{p.transaction_ref}</code></td><td>{p.payment_method}</td><td>{p.notes || '—'}</td><td>{formatGhc(p.amount)}</td><td>{p.is_reversed ? 'Reversed' : 'Completed'}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {tab === 'pending' && (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Pending Member Approvals ({pendingMembers.length})</h3>
+            {pendingMembers.length === 0 ? (
+              <p style={{ color: '#64748b' }}>No pending registrations at this time.</p>
+            ) : (
+              <div className="table-wrap">
                 <table>
-                  <thead><tr><th>Date</th><th>Reference</th><th>Method</th><th>Amount</th><th>Status</th></tr></thead>
+                  <thead><tr><th>Member #</th><th>Full Name</th><th>Phone</th><th>Action</th></tr></thead>
                   <tbody>
-                    {selectedMember.payments.map((p) => (
-                      <tr key={p.id}><td>{p.payment_date?.slice(0, 10)}</td><td>{p.transaction_ref}</td><td>{p.payment_method}</td><td>{formatGhc(p.amount)}</td><td>{p.is_reversed ? 'Reversed' : 'Completed'}</td></tr>
+                    {pendingMembers.map((m) => (
+                      <tr key={m.id}>
+                        <td><code>{m.memberNumber}</code></td>
+                        <td><strong>{m.fullName}</strong></td>
+                        <td>{m.phoneNumber}</td>
+                        <td style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <button className="btn btn-outline" style={{ padding: '0.3rem 0.7rem', fontSize: '0.8rem' }} onClick={() => apiFetch(`/members/${m.id}`).then(setSelectedMember)}>View Details</button>
+                          <button className="btn btn-primary" style={{ padding: '0.3rem 0.7rem', fontSize: '0.8rem' }} onClick={() => handleApproveMember(m.id)}>Approve</button>
+                          <button className="btn btn-danger" style={{ padding: '0.3rem 0.7rem', fontSize: '0.8rem' }} onClick={() => handleRejectMember(m.id)}>Reject</button>
+                        </td>
+                      </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
             )}
-          </>
+          </div>
         )}
 
         {tab === 'members' && (

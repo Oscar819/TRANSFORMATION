@@ -26,6 +26,8 @@ async function initDb() {
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS position VARCHAR(80) DEFAULT 'Executive';`);
     await pool.query(`ALTER TABLE members DROP CONSTRAINT IF EXISTS members_status_check;`);
     await pool.query(`ALTER TABLE members ADD CONSTRAINT members_status_check CHECK (status IN ('Active', 'Inactive', 'Pending Approval'));`);
+    await pool.query(`ALTER TABLE member_obligations DROP CONSTRAINT IF EXISTS member_obligations_obligation_type_check;`);
+    await pool.query(`ALTER TABLE member_obligations ADD CONSTRAINT member_obligations_obligation_type_check CHECK (obligation_type IN ('welfare_due', 'program_levy', 'registration_fee'));`);
     await pool.query(`
       CREATE TABLE IF NOT EXISTS announcements (
         id SERIAL PRIMARY KEY,

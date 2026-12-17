@@ -75,6 +75,23 @@ router.post('/self-register', async (req, res, next) => {
       );
       const member = rows[0];
 
+      // Record GH₵20 registration fee obligation + payment + allocation
+      const regRef = `TAW-PAY-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      const { rows: obRows } = await client.query(
+        `INSERT INTO member_obligations (member_id, obligation_type, title, amount_due_pesewas, amount_paid_pesewas, due_date, status)
+         VALUES ($1, 'registration_fee', 'Membership Registration Fee', 2000, 2000, CURRENT_DATE, 'Paid') RETURNING id`,
+        [member.id]
+      );
+      const { rows: payRows } = await client.query(
+        `INSERT INTO payments (transaction_ref, member_id, category, amount_pesewas, payment_date, payment_method, external_reference, notes)
+         VALUES ($1, $2, 'general', 2000, CURRENT_DATE, $3, $4, 'Membership Registration Fee') RETURNING id`,
+        [regRef, member.id, paymentMethod, paymentReference.trim()]
+      );
+      await client.query(
+        `INSERT INTO payment_allocations (payment_id, obligation_id, allocated_pesewas) VALUES ($1, $2, 2000)`,
+        [payRows[0].id, obRows[0].id]
+      );
+
       if (Array.isArray(children)) {
         for (const child of children) {
           if (child && child.childName && child.childName.trim()) {
@@ -419,6 +436,23 @@ router.post('/', authenticate, requireStaff, async (req, res, next) => {
         ]
       );
       const member = rows[0];
+
+      // Record GH₵20 registration fee obligation + payment + allocation
+      const regRef = `TAW-PAY-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+      const { rows: obRows } = await client.query(
+        `INSERT INTO member_obligations (member_id, obligation_type, title, amount_due_pesewas, amount_paid_pesewas, due_date, status)
+         VALUES ($1, 'registration_fee', 'Membership Registration Fee', 2000, 2000, CURRENT_DATE, 'Paid') RETURNING id`,
+        [member.id]
+      );
+      const { rows: payRows } = await client.query(
+        `INSERT INTO payments (transaction_ref, member_id, category, amount_pesewas, payment_date, payment_method, external_reference, notes)
+         VALUES ($1, $2, 'general', 2000, CURRENT_DATE, $3, $4, 'Membership Registration Fee') RETURNING id`,
+        [regRef, member.id, paymentMethod, paymentReference.trim()]
+      );
+      await client.query(
+        `INSERT INTO payment_allocations (payment_id, obligation_id, allocated_pesewas) VALUES ($1, $2, 2000)`,
+        [payRows[0].id, obRows[0].id]
+      );
 
       if (Array.isArray(children)) {
         for (const child of children) {

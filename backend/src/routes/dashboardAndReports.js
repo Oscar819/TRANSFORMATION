@@ -34,6 +34,7 @@ router.get('/executive-summary', authenticate, requireStaff, async (req, res, ne
     const overdueSet = new Set(overdueRows.map((r) => r.member_id));
 
     let totalActiveMembers = 0;
+    let pendingApprovalsCount = 0;
     let totalExpectedPesewas = 0;
     let totalCollectedPesewas = 0;
     let totalOutstandingPesewas = 0;
@@ -43,6 +44,7 @@ router.get('/executive-summary', authenticate, requireStaff, async (req, res, ne
 
     const memberTable = memberRows.map((m) => {
       if (m.status === 'Active') totalActiveMembers++;
+      if (m.status === 'Pending Approval') pendingApprovalsCount++;
       const expected = Number(m.expected_pesewas);
       const paid = Number(m.allocated_pesewas);
       const outstanding = Math.max(0, expected - paid);
@@ -81,6 +83,7 @@ router.get('/executive-summary', authenticate, requireStaff, async (req, res, ne
     res.json({
       cards: {
         totalActiveMembers,
+        pendingApprovalsCount,
         totalExpected: toCedis(totalExpectedPesewas),
         totalCollected: toCedis(totalCollectedPesewas),
         totalOutstanding: toCedis(totalOutstandingPesewas),
