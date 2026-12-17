@@ -230,4 +230,111 @@ router.get('/export-csv', authenticate, requirePermission('reports.view'), async
   }
 });
 
+// Individual Collections Dashboard (Welfare Dues + Program Levies + Today's Collection in Africa/Accra)
+router.get('/collections', authenticate, requirePermission('reports.view'), async (req, res, next) => {
+  try {
+    const db = getPool();
+    const { rows: duesRows } = await db.query(
+      `SELECT d.id, d.title, 'Welfare Due' AS category, 'dues' AS kind, d.created_at,
+              d.start_date, d.start_time, d.payment_deadline, d.deadline_time,
+              COALESCE(d.status, 'Active') AS status,
+              COUNT(o.id) AS assigned_count,
+              COALESCE(SUM(o.amount_due_pesewas), 0) AS expected_pesewas,
+              COALESCE(SUM(o.amount_paid_pesewas), 0) AS collected_pesewas,
+              COUNT(o.id) FILTER (WHERE o.status IN ('Paid', 'Paid Ahead')) AS paid_count,
+              COUNT(o.id) FILTER (WHERE o.status = 'Partially Paid') AS partial_count,
+              COUNT(o.id) FILTER (WHERE o.status = 'Unpaid') AS unpaid_count,
+              COUNT(o.id) FILTER (WHERE o.status = 'Overdue') AS overdue_count
+       FROM welfare_dues d
+       LEFT JOIN member_obligations o ON o.welfare_due_id = d.id
+       GROUP BY d.id
+       ORDER BY d.created_at DESC`
+    );
+
+    const { rows: levyRows } = await db.query(
+      `SELECT l.id, l.program_name AS title, 'Program Levy' AS category, 'levies' AS kind, l.created_at,
+              l.start_date, l.start_time, l.payment_deadline, l.deadline_time,
+              COALESCE(l.status, 'Active') AS status,
+              COUNT(o.id) AS assigned_count,
+              COALESCE(SUM(o.amount_due_pesewas), 0) AS expected_pesewas,
+              COALESCE(SUM(o.amount_paid_pesewas), 0) AS collected_pesewas,
+              COUNT(o.id) FILTER (WHERE o.status IN ('Paid', 'Paid Ahead')) AS paid_count,
+              COUNT(o.id) FILTER (WHERE o.status = 'Partially Paid') AS partial_count,
+              COUNT(o.id) FILTER (WHERE o.status = 'Unpaid') AS unpaid_count,
+              COUNT(o.id) FILTER (WHERE o.status = 'Overdue') AS overdue_count
+       FROM program_levies l
+       LEFT JOIN member_obligations o ON o.program_levy_id = l.id
+       GROUP BY l.id
+       ORDER BY l.created_at DESC`
+    );
+
+    // Today's allocations in Africa/Accra timezone
+    const { rows: todayRows } = await db.query(
+      `SELECT o.welfare_due_id, o.program_levy_id,
+              COALESCE(SUM(a.allocated_pesewas), 0) AS today_pesewas
+       FROM payment_allocations a
+       JOIN payments p ON p.id = a.payment_id
+       JOIN member_obligations o ON o.id = a.obligation_id
+       WHERE p.is_reversed = FALSE
+         AND (p.created_at AT TIME ZONE 'Africa/Accra')::date = (NOW() AT TIME ZONE 'Africa/Accra')::date
+       GROUP BY o.welfare_due_id, o.program_levy_id`
+    );
+
+    const todayDueMap = new Map();
+    const todayLevyMap = new Map();
+    for (const r of todayRows) {
+      if (r.welfare_due_id) todayDueMap.set(r.welfare_due_id, Number(r.today_pesewas));
+      if (r.program_levy_id) todayLevyMap.set(r.program_levy_id, Number(r.today_pesewas));
+    }
+
+    const formatRow = (r) => {
+      const exp = Number(r.expected_pesewas);
+      const col = Number(r.collected_pesewas);
+      const todayP = r.kind === 'dues' ? (todayDueMap.get(r.id) || 0) : (todayLevyMap.get(r.id) || 0);
+      return {
+        id: r.id,
+        kind: r.kind,
+        title: r.title,
+        category: r.category,
+        createdAt: r.created_at,
+        startDate: r.start_date,
+        startTime: r.start_time || '08:00',
+        deadline: r.payment_deadline,
+        deadlineTime: r.deadline_time || '23:59',
+        status: r.status,
+        assignedCount: Number(r.assigned_count),
+        expected: toCedis(exp),
+        collected: toCedis(col),
+        outstanding: toCedis(Math.max(0, exp - col)),
+        collectedToday: toCedis(todayP),
+        paidCount: Number(r.paid_count),
+        partialCount: Number(r.partial_count),
+        unpaidCount: Number(r.unpaid_count),
+        overdueCount: Number(r.overdue_count),
+        percentage: exp > 0 ? Math.round((col / exp) * 100) : 0,
+      };
+    };
+
+    const dues = duesRows.map(formatRow);
+    const levies = levyRows.map(formatRow);
+    const all = [...dues, ...levies].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+    const sumCat = (list) => ({
+      expected: Number(list.reduce((s, x) => s + x.expected, 0).toFixed(2)),
+      collected: Number(list.reduce((s, x) => s + x.collected, 0).toFixed(2)),
+      outstanding: Number(list.reduce((s, x) => s + x.outstanding, 0).toFixed(2)),
+    });
+
+    res.json({
+      categories: {
+        welfareDues: sumCat(dues),
+        programLevies: sumCat(levies),
+      },
+      collections: all,
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;

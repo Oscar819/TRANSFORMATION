@@ -37,6 +37,9 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
   const [pendingSearch, setPendingSearch] = useState('');
   const [auditSearch, setAuditSearch] = useState('');
   const [smsSearch, setSmsSearch] = useState('');
+  const [collectionsData, setCollectionsData] = useState(null);
+  const [collectionCatFilter, setCollectionCatFilter] = useState('');
+  const [collectionStatusFilter, setCollectionStatusFilter] = useState('');
   const [flash, setFlash] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [staffList, setStaffList] = useState([]);
@@ -70,6 +73,7 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
     }
     const data = await apiFetch('/reports/executive-summary');
     setSummary(data);
+    apiFetch('/reports/collections').then(setCollectionsData).catch(() => {});
   }
 
   useEffect(() => {
@@ -365,51 +369,83 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
               <div className="card"><div className="card-label">Paid / Overdue</div><div className="card-value">{summary.cards.paidMembersCount} / {summary.cards.overdueMembersCount}</div></div>
             </div>
 
-            <div className="card">
-              <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '1rem', flexWrap: 'wrap' }}>
-                <input placeholder="Search member #, name, phone..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ padding: '0.5rem', borderRadius: 8, border: '1px solid #cbd5e1', minWidth: 240 }} />
-                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} style={{ padding: '0.5rem', borderRadius: 8, border: '1px solid #cbd5e1' }}>
-                  <option value="">All Statuses</option>
-                  <option value="Paid">Paid</option>
-                  <option value="Paid Ahead">Paid Ahead</option>
-                  <option value="Partially Paid">Partially Paid</option>
-                  <option value="Unpaid">Unpaid</option>
-                  <option value="Overdue">Overdue</option>
-                </select>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Member #</th><th>Full Name</th><th>Phone</th><th>Expected</th><th>Paid</th><th>Outstanding</th><th>Status</th><th>Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filteredMembers.map((m) => (
-                      <tr key={m.id}>
-                        <td><code>{m.memberNumber}</code></td>
-                        <td><strong>{m.fullName}</strong></td>
-                        <td>{m.phoneNumber}</td>
-                        <td>{formatGhc(m.expected)}</td>
-                        <td>{formatGhc(m.paid)}</td>
-                        <td>{formatGhc(m.outstanding)}</td>
-                        <td>{statusBadge(m.paymentStatus)}</td>
-                        <td style={{ display: 'flex', gap: '0.35rem' }}>
-                          {m.status === 'Pending Approval' && (
-                            <button className="btn btn-primary" style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} onClick={() => handleApproveMember(m.id)}>
-                              Approve
-                            </button>
-                          )}
-                          <button className="btn btn-outline" style={{ padding: '0.25rem 0.6rem', fontSize: '0.75rem' }} onClick={() => apiFetch(`/members/${m.id}`).then(setSelectedMember)}>
-                            View History
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            {collectionsData && (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+                  <div className="card" style={{ borderLeft: '4px solid #0f5132' }}>
+                    <div className="card-label">A. Welfare Dues</div>
+                    <div style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
+                      Expected: <strong>{formatGhc(collectionsData.categories.welfareDues.expected)}</strong> • Collected: <strong style={{ color: 'var(--success)' }}>{formatGhc(collectionsData.categories.welfareDues.collected)}</strong> • Outstanding: <strong style={{ color: 'var(--danger)' }}>{formatGhc(collectionsData.categories.welfareDues.outstanding)}</strong>
+                    </div>
+                  </div>
+                  <div className="card" style={{ borderLeft: '4px solid #0369a1' }}>
+                    <div className="card-label">B. Program Levies</div>
+                    <div style={{ fontSize: '0.85rem', marginTop: '0.4rem' }}>
+                      Expected: <strong>{formatGhc(collectionsData.categories.programLevies.expected)}</strong> • Collected: <strong style={{ color: 'var(--success)' }}>{formatGhc(collectionsData.categories.programLevies.collected)}</strong> • Outstanding: <strong style={{ color: 'var(--danger)' }}>{formatGhc(collectionsData.categories.programLevies.outstanding)}</strong>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.6rem', marginBottom: '1rem' }}>
+                    <h3 style={{ margin: 0 }}>All Collections ({collectionsData.collections.length})</h3>
+                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <input placeholder="Search collection title..." value={search} onChange={(e) => setSearch(e.target.value)} style={{ padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', minWidth: 200 }} />
+                      <select value={collectionCatFilter} onChange={(e) => setCollectionCatFilter(e.target.value)} style={{ padding: '0.45rem', borderRadius: 8, border: '1px solid #cbd5e1' }}>
+                        <option value="">All Categories</option>
+                        <option value="Welfare Due">Welfare Dues</option>
+                        <option value="Program Levy">Program Levies</option>
+                      </select>
+                      <select value={collectionStatusFilter} onChange={(e) => setCollectionStatusFilter(e.target.value)} style={{ padding: '0.45rem', borderRadius: 8, border: '1px solid #cbd5e1' }}>
+                        <option value="">All Statuses</option>
+                        <option value="Active">Active</option>
+                        <option value="Draft">Draft</option>
+                        <option value="Closed">Closed</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="table-wrap">
+                    <table>
+                      <thead>
+                        <tr><th>Collection</th><th>Category</th><th>Assigned</th><th>Expected</th><th>Collected</th><th>Today</th><th>Outstanding</th><th>Status</th></tr>
+                      </thead>
+                      <tbody>
+                        {collectionsData.collections
+                          .filter((c) => {
+                            const q = search.toLowerCase();
+                            const matchQ = !q || c.title.toLowerCase().includes(q);
+                            const matchC = !collectionCatFilter || c.category === collectionCatFilter;
+                            const matchS = !collectionStatusFilter || c.status === collectionStatusFilter;
+                            return matchQ && matchC && matchS;
+                          })
+                          .map((c) => (
+                            <tr
+                              key={`${c.kind}-${c.id}`}
+                              style={{ cursor: 'pointer' }}
+                              onClick={() => {
+                                apiFetch(`/${c.kind}/${c.id}`).then((res) => {
+                                  setSelectedContribution({ ...res, kind: c.kind });
+                                  setTab('dues');
+                                });
+                              }}
+                            >
+                              <td><strong>{c.title}</strong><div style={{ fontSize: '0.72rem', color: '#64748b' }}>Deadline: {c.deadline?.slice(0, 10)}</div></td>
+                              <td>{c.category}</td>
+                              <td>{c.assignedCount}</td>
+                              <td>{formatGhc(c.expected)}</td>
+                              <td style={{ color: 'var(--success)', fontWeight: 600 }}>{formatGhc(c.collected)} ({c.percentage}%)</td>
+                              <td>{formatGhc(c.collectedToday)}</td>
+                              <td style={{ color: c.outstanding > 0 ? 'var(--danger)' : 'var(--success)', fontWeight: 600 }}>{formatGhc(c.outstanding)}</td>
+                              <td><span className={`badge ${c.status === 'Active' ? 'badge-paid' : 'badge-unpaid'}`}>{c.status}</span></td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </>
+            )}
 
             {selectedMember && (
               <div className="card" style={{ marginTop: '1rem', borderColor: 'var(--primary)' }}>
