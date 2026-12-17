@@ -29,6 +29,11 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
   const [editForm, setEditForm] = useState({});
   const [selectedContribution, setSelectedContribution] = useState(null);
   const [contribFilter, setContribFilter] = useState('');
+  const [contribMemberSearch, setContribMemberSearch] = useState('');
+  const [duesSearch, setDuesSearch] = useState('');
+  const [pendingSearch, setPendingSearch] = useState('');
+  const [auditSearch, setAuditSearch] = useState('');
+  const [smsSearch, setSmsSearch] = useState('');
   const [flash, setFlash] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const [staffList, setStaffList] = useState([]);
@@ -366,7 +371,15 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
 
         {tab === 'pending' && (
           <div className="card">
-            <h3 style={{ marginTop: 0 }}>Pending Member Approvals ({pendingMembers.length})</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+              <h3 style={{ margin: 0 }}>Pending Member Approvals ({pendingMembers.length})</h3>
+              <input
+                placeholder="Search pending name, ID, phone..."
+                value={pendingSearch}
+                onChange={(e) => setPendingSearch(e.target.value)}
+                style={{ padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', minWidth: 220 }}
+              />
+            </div>
             {pendingMembers.length === 0 ? (
               <p style={{ color: '#64748b' }}>No pending registrations at this time.</p>
             ) : (
@@ -374,7 +387,12 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
                 <table>
                   <thead><tr><th>Member #</th><th>Full Name</th><th>Phone</th><th>Action</th></tr></thead>
                   <tbody>
-                    {pendingMembers.map((m) => (
+                    {pendingMembers
+                      .filter((m) => {
+                        const q = pendingSearch.toLowerCase();
+                        return !q || m.memberNumber.toLowerCase().includes(q) || m.fullName.toLowerCase().includes(q) || m.phoneNumber.includes(q);
+                      })
+                      .map((m) => (
                       <tr key={m.id}>
                         <td><code>{m.memberNumber}</code></td>
                         <td><strong>{m.fullName}</strong></td>
@@ -522,7 +540,13 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
                   <div className="card"><div className="card-label">Collected ({selectedContribution.contribution.percentage}%)</div><div className="card-value" style={{ color: 'var(--success)' }}>{formatGhc(selectedContribution.contribution.totalCollected)}</div></div>
                   <div className="card"><div className="card-label">Outstanding</div><div className="card-value" style={{ color: 'var(--danger)' }}>{formatGhc(selectedContribution.contribution.outstanding)}</div></div>
                 </div>
-                <div style={{ marginBottom: '0.75rem' }}>
+                <div style={{ display: 'flex', gap: '0.6rem', marginBottom: '0.75rem', flexWrap: 'wrap' }}>
+                  <input
+                    placeholder="Search member name or ID..."
+                    value={contribMemberSearch}
+                    onChange={(e) => setContribMemberSearch(e.target.value)}
+                    style={{ padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', minWidth: 210 }}
+                  />
                   <select value={contribFilter} onChange={(e) => setContribFilter(e.target.value)} style={{ padding: '0.45rem', borderRadius: 8, border: '1px solid #cbd5e1' }}>
                     <option value="">All Members ({selectedContribution.members.length})</option>
                     <option value="Paid">Paid</option>
@@ -536,7 +560,14 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
                   <table>
                     <thead><tr><th>Member ID</th><th>Name</th><th>Expected</th><th>Paid</th><th>Outstanding</th><th>Status</th></tr></thead>
                     <tbody>
-                      {selectedContribution.members.filter((m) => !contribFilter || m.status === contribFilter).map((m) => (
+                      {selectedContribution.members
+                        .filter((m) => {
+                          const q = contribMemberSearch.toLowerCase();
+                          const matchQ = !q || m.fullName.toLowerCase().includes(q) || m.memberNumber.toLowerCase().includes(q);
+                          const matchS = !contribFilter || m.status === contribFilter;
+                          return matchQ && matchS;
+                        })
+                        .map((m) => (
                         <tr key={m.memberId}>
                           <td><code>{m.memberNumber}</code></td>
                           <td><strong>{m.fullName}</strong></td>
@@ -613,12 +644,25 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
             </div>
 
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>SMS Logs (Simulated)</h3>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+                <h3 style={{ margin: 0 }}>SMS Logs (Simulated)</h3>
+                <input
+                  placeholder="Search phone, type, or message..."
+                  value={smsSearch}
+                  onChange={(e) => setSmsSearch(e.target.value)}
+                  style={{ padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', minWidth: 220 }}
+                />
+              </div>
               <div className="table-wrap">
                 <table>
                   <thead><tr><th>Time</th><th>Phone</th><th>Type</th><th>Message</th><th>Status</th></tr></thead>
                   <tbody>
-                    {smsLogs.map((l) => (
+                    {smsLogs
+                      .filter((l) => {
+                        const q = smsSearch.toLowerCase();
+                        return !q || (l.phone_number || '').includes(q) || (l.notification_type || '').toLowerCase().includes(q) || (l.message || '').toLowerCase().includes(q);
+                      })
+                      .map((l) => (
                       <tr key={l.id}><td>{l.created_at?.slice(0, 16).replace('T', ' ')}</td><td>{l.phone_number}</td><td>{l.notification_type}</td><td>{l.message}</td><td><span className="badge badge-ahead">{l.delivery_status}</span></td></tr>
                     ))}
                   </tbody>
@@ -630,12 +674,25 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
 
         {tab === 'audit' && (
           <div className="card">
-            <h3 style={{ marginTop: 0 }}>System Audit Trail (Read-Only)</h3>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.85rem' }}>
+              <h3 style={{ margin: 0 }}>System Audit Trail (Read-Only)</h3>
+              <input
+                placeholder="Search actor, action, member ID..."
+                value={auditSearch}
+                onChange={(e) => setAuditSearch(e.target.value)}
+                style={{ padding: '0.45rem 0.65rem', borderRadius: 8, border: '1px solid #cbd5e1', minWidth: 230 }}
+              />
+            </div>
             <div className="table-wrap">
               <table>
                 <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Description</th></tr></thead>
                 <tbody>
-                  {auditLogs.map((a) => (
+                  {auditLogs
+                    .filter((a) => {
+                      const q = auditSearch.toLowerCase();
+                      return !q || (a.actor_name || '').toLowerCase().includes(q) || (a.action_type || '').toLowerCase().includes(q) || (a.description || '').toLowerCase().includes(q);
+                    })
+                    .map((a) => (
                     <tr key={a.id}><td>{a.created_at?.slice(0, 16).replace('T', ' ')}</td><td>{a.actor_name}</td><td><code>{a.action_type}</code></td><td>{a.description}</td></tr>
                   ))}
                 </tbody>
