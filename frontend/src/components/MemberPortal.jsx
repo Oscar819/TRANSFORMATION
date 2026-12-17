@@ -183,35 +183,52 @@ export default function MemberPortal({ user, onLogout, onSwitchToWorkspace }) {
               </button>
             </div>
 
-            {/* Dark Wallet Hero Card */}
-            <div className="wallet-hero">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <span style={{ fontSize: '0.72rem', letterSpacing: '0.08em', color: '#6ee7b7', fontWeight: 700 }}>
-                  WELFARE &amp; ADVANCE WALLET
-                </span>
-                <span style={{ fontSize: '0.72rem', background: 'rgba(255,255,255,0.12)', padding: '0.15rem 0.5rem', borderRadius: 999 }}>
-                  {member.member_number}
-                </span>
-              </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '0.5rem' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.62rem', color: '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>OUTSTANDING CONTRIBUTIONS</div>
-                  <div style={{ fontSize: 'clamp(1.05rem, 4.2vw, 1.4rem)', fontWeight: 800, whiteSpace: 'nowrap', color: summary.outstanding > 0 ? '#fca5a5' : '#6ee7b7' }}>
-                    {formatGhc(summary.outstanding)}
+            {/* ONE Unified Financial Summary Card */}
+            {(() => {
+              const welfareObs = obligations.filter((o) => o.obligation_type === 'welfare_due');
+              const levyObs = obligations.filter((o) => o.obligation_type === 'program_levy');
+              const welfareOut = welfareObs.reduce((s, o) => s + Number(o.remaining || 0), 0);
+              const levyOut = levyObs.reduce((s, o) => s + Number(o.remaining || 0), 0);
+
+              return (
+                <div className="wallet-hero">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                    <span style={{ fontSize: '0.72rem', letterSpacing: '0.08em', color: '#6ee7b7', fontWeight: 700 }}>
+                      MY FINANCIAL SUMMARY
+                    </span>
+                    <span style={{ fontSize: '0.72rem', background: 'rgba(255,255,255,0.12)', padding: '0.15rem 0.5rem', borderRadius: 999 }}>
+                      {member.member_number}
+                    </span>
+                  </div>
+                  <div style={{ marginTop: '0.35rem' }}>
+                    <div style={{ fontSize: '0.68rem', color: '#cbd5e1' }}>TOTAL OUTSTANDING</div>
+                    <div style={{ fontSize: '1.6rem', fontWeight: 800, color: summary.outstanding > 0 ? '#fca5a5' : '#6ee7b7' }}>
+                      {formatGhc(summary.outstanding)}
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '0.65rem', paddingTop: '0.6rem', borderTop: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem' }}>
+                    <div>
+                      <div style={{ color: '#cbd5e1', fontSize: '0.68rem' }}>Total Payments Received</div>
+                      <strong style={{ color: '#ffffff' }}>{formatGhc(summary.totalPaid)}</strong>
+                    </div>
+                    <div>
+                      <div style={{ color: '#cbd5e1', fontSize: '0.68rem' }}>Available Advance Credit</div>
+                      <strong style={{ color: '#6ee7b7' }}>{formatGhc(summary.advanceCredit)}</strong>
+                    </div>
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem', marginTop: '0.6rem', paddingTop: '0.6rem', borderTop: '1px solid rgba(255,255,255,0.12)', fontSize: '0.76rem' }}>
+                    <div>
+                      <span style={{ color: '#cbd5e1' }}>Welfare Dues: </span>
+                      <strong style={{ color: welfareOut > 0 ? '#fca5a5' : '#6ee7b7' }}>{formatGhc(welfareOut)}</strong>
+                    </div>
+                    <div>
+                      <span style={{ color: '#cbd5e1' }}>Program Levies: </span>
+                      <strong style={{ color: levyOut > 0 ? '#fca5a5' : '#6ee7b7' }}>{formatGhc(levyOut)}</strong>
+                    </div>
                   </div>
                 </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: '0.62rem', color: '#cbd5e1', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>AVAILABLE ADVANCE CREDIT</div>
-                  <div style={{ fontSize: 'clamp(1.05rem, 4.2vw, 1.4rem)', fontWeight: 800, whiteSpace: 'nowrap', color: '#fbbf24' }}>
-                    {formatGhc(summary.advanceCredit)}
-                  </div>
-                </div>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.85rem', paddingTop: '0.65rem', borderTop: '1px solid rgba(255,255,255,0.12)', fontSize: '0.78rem', color: '#cbd5e1' }}>
-                <span>Total Assigned: <strong>{formatGhc(summary.totalDue)}</strong></span>
-                <span>Total Payments Received: <strong style={{ color: '#6ee7b7' }}>{formatGhc(summary.totalPaid)}</strong></span>
-              </div>
-            </div>
+              );
+            })()}
 
             {payingOb && (
               <div className="card" style={{ borderColor: 'var(--primary)', background: '#f0fdf4' }}>
@@ -295,19 +312,6 @@ export default function MemberPortal({ user, onLogout, onSwitchToWorkspace }) {
 
               return (
                 <>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.6rem' }}>
-                    <div className="card" style={{ padding: '0.75rem' }}>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700 }}>WELFARE DUES</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: welfareOut > 0 ? '#dc2626' : '#15803d' }}>{formatGhc(welfareOut)}</div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Balance Remaining</div>
-                    </div>
-                    <div className="card" style={{ padding: '0.75rem' }}>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b', fontWeight: 700 }}>PROGRAM LEVIES</div>
-                      <div style={{ fontSize: '1.1rem', fontWeight: 800, color: levyOut > 0 ? '#dc2626' : '#15803d' }}>{formatGhc(levyOut)}</div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748b' }}>Balance Remaining</div>
-                    </div>
-                  </div>
-
                   <div style={{ fontWeight: 700, fontSize: '0.88rem', color: '#0f5132', marginTop: '0.25rem' }}>
                     Welfare Dues ({welfareObs.length})
                   </div>
