@@ -99,4 +99,46 @@ router.get('/sms/settings', authenticate, requireRole('Super Admin'), async (req
   }
 });
 
+// Announcements (Members see published; Staff can publish)
+router.get('/announcements', authenticate, async (req, res, next) => {
+  try {
+    const { rows } = await getPool().query(
+      `SELECT id, title, message, category, created_at
+       FROM announcements
+       WHERE is_published = TRUE
+       ORDER BY created_at DESC
+       LIMIT 10`
+    );
+    res.json({ announcements: rows });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/announcements', authenticate, requireStaff, async (req, res, next) => {
+  try {
+    const { title, message, category = 'General' } = req.body;
+    if (!title || !message) {
+      return res.status(400).json({ error: 'Title and message are required' });
+    }
+    const { rows } = await getPool().query(
+      `INSERT INTO announcements (title, message, category, is_published, created_by)
+       VALUES ($1, $2, $3, TRUE, $4) RETURNING *`,
+      [title.trim(), message.trim(), category.trim(), req.auth.id]
+    );
+    await logAudit({
+      actorType: 'user',
+      actorId: req.auth.id,
+      actorName: req.auth.fullName,
+      actionType: 'ANNOUNCEMENT_PUBLISHED',
+      targetType: 'announcement',
+      targetId: rows[0].id,
+      description: `Published announcement "${rows[0].title}"`,
+    });
+    res.status(201).json({ announcement: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;
