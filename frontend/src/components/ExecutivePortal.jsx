@@ -232,6 +232,7 @@ export default function ExecutivePortal({ user, onLogout }) {
         <button className={`nav-btn ${tab === 'dues' ? 'active' : ''}`} onClick={() => setTab('dues')}><Coins size={17} /> Dues &amp; Levies</button>
         <button className={`nav-btn ${tab === 'payments' ? 'active' : ''}`} onClick={() => setTab('payments')}><CreditCard size={17} /> Payments</button>
         <button className={`nav-btn ${tab === 'sms' ? 'active' : ''}`} onClick={() => setTab('sms')}><MessageSquare size={17} /> SMS Center</button>
+        <button className={`nav-btn ${tab === 'announcements' ? 'active' : ''}`} onClick={() => setTab('announcements')}><MessageSquare size={17} /> Announcements</button>
         <button className={`nav-btn ${tab === 'audit' ? 'active' : ''}`} onClick={() => setTab('audit')}><ShieldCheck size={17} /> Audit Trail</button>
         <button className={`nav-btn ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}><FileBarChart size={17} /> Reports</button>
         {user.role === 'Super Admin' && (
@@ -535,6 +536,35 @@ export default function ExecutivePortal({ user, onLogout }) {
                 </table>
               </div>
             </div>
+          </div>
+        )}
+
+        {tab === 'announcements' && (
+          <div className="card">
+            <h3 style={{ marginTop: 0 }}>Publish Member Announcement</h3>
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                try {
+                  await apiFetch('/announcements', { method: 'POST', body: JSON.stringify(annForm) });
+                  notify(`Announcement "${annForm.title}" published to Member Portal!`);
+                  setAnnForm({ title: '', message: '', category: 'General' });
+                } catch (err) {
+                  notifyError(err.message);
+                }
+              }}
+              className="form-grid"
+            >
+              <div className="field"><label>Title *</label><input value={annForm.title} onChange={(e) => setAnnForm({ ...annForm, title: e.target.value })} placeholder="e.g. Welfare Meeting — 28 Dec" required /></div>
+              <div className="field">
+                <label>Category</label>
+                <select value={annForm.category} onChange={(e) => setAnnForm({ ...annForm, category: e.target.value })}>
+                  <option>General</option><option>Meeting</option><option>Reminder</option><option>Levy</option>
+                </select>
+              </div>
+              <div className="field"><label>Message *</label><input value={annForm.message} onChange={(e) => setAnnForm({ ...annForm, message: e.target.value })} placeholder="Short announcement message..." required /></div>
+              <div className="field" style={{ justifyContent: 'flex-end' }}><button className="btn btn-primary">Publish Announcement</button></div>
+            </form>
           </div>
         )}
 
