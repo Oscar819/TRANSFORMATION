@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { apiFetch } from './api';
 import LandingPage from './components/LandingPage';
 import LoginPage from './components/LoginPage';
 import MemberPortal from './components/MemberPortal';
@@ -16,6 +17,16 @@ export default function App() {
 
   useEffect(() => {
     const t = setTimeout(() => setBooting(false), 650);
+    if (localStorage.getItem('taw_token')) {
+      apiFetch('/auth/me')
+        .then((d) => {
+          if (d?.user) {
+            localStorage.setItem('taw_user', JSON.stringify(d.user));
+            setUser(d.user);
+          }
+        })
+        .catch(() => {});
+    }
     return () => clearTimeout(t);
   }, []);
   const [user, setUser] = useState(() => {

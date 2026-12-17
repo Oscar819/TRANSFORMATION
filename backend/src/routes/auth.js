@@ -265,8 +265,36 @@ router.post('/member/pin-login', authLimiter, async (req, res, next) => {
   }
 });
 
-router.get('/me', authenticate, async (req, res) => {
-  res.json({ user: req.auth });
+router.get('/me', authenticate, async (req, res, next) => {
+  try {
+    if (req.auth.kind === 'staff') {
+      const { rows } = await getPool().query(
+        `SELECT u.id, u.username, u.full_name, u.email, u.position, u.permissions, u.member_id, r.name AS role
+         FROM users u JOIN roles r ON r.id = u.role_id WHERE u.id = $1`,
+        [req.auth.id]
+      );
+      if (rows.length > 0) {
+        const u = rows[0];
+        const perms = u.role === 'Super Admin' ? ['*'] : (Array.isArray(u.permissions) ? u.permissions : []);
+        return res.json({
+          user: {
+            kind: 'staff',
+            id: u.id,
+            memberId: u.member_id,
+            username: u.username,
+            fullName: u.full_name,
+            email: u.email,
+            role: u.role,
+            position: u.position || u.role,
+            permissions: perms,
+          },
+        });
+      }
+    }
+    res.json({ user: req.auth });
+  } catch (err) {
+    next(err);
+  }
 });
 
 // Super Admin: List all staff/executives
