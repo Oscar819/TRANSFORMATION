@@ -243,8 +243,8 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
           <img src="/logo.jpg" alt="Logo" style={{ width: 32, height: 32, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fbbf24' }} />
           <div>
-            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fbbf24' }}>{user.fullName}</div>
-            <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>{user.position || user.role}</div>
+            <div style={{ fontSize: '0.82rem', fontWeight: 700, color: '#fbbf24' }}>{isSuperAdmin ? 'Super Admin' : user.fullName}</div>
+            <div style={{ fontSize: '0.7rem', color: '#cbd5e1' }}>{isSuperAdmin ? 'TRANSFORMATION 108 FOUNDATION' : (user.position || user.role)}</div>
           </div>
         </div>
         <button
@@ -285,9 +285,9 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
         <div className="sidebar-brand" style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
           <img src="/logo.jpg" alt="Logo" style={{ width: 38, height: 38, borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #fbbf24' }} />
           <div>
-            <h2>TAW Executive</h2>
-            <p>{user.fullName}</p>
-            <p style={{ color: '#fbbf24', fontWeight: 600 }}>{user.position || user.role}</p>
+            <h2>{isSuperAdmin ? 'Super Admin' : 'TAW Executive'}</h2>
+            {!isSuperAdmin && <p>{user.fullName}</p>}
+            <p style={{ color: '#fbbf24', fontWeight: 600 }}>{isSuperAdmin ? 'System Administrator' : (user.position || user.role)}</p>
           </div>
         </div>
         <button className={`nav-btn ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => setTab('dashboard')}><LayoutDashboard size={17} /> Dashboard</button>
