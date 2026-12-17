@@ -18,6 +18,8 @@ function statusBadge(status) {
 }
 
 export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) {
+  const isSuperAdmin = user.role === 'Super Admin';
+  const hasPerm = (code) => isSuperAdmin || (Array.isArray(user.permissions) && user.permissions.includes(code));
   const [tab, setTab] = useState('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [duesSubTab, setDuesSubTab] = useState('dues'); // 'dues' | 'levies'
@@ -62,6 +64,10 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
   const [annForm, setAnnForm] = useState({ title: '', message: '', category: 'General' });
 
   async function loadDashboard() {
+    if (!hasPerm('reports.view')) {
+      setSummary(null);
+      return;
+    }
     const data = await apiFetch('/reports/executive-summary');
     setSummary(data);
   }
@@ -285,17 +291,33 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
           </div>
         </div>
         <button className={`nav-btn ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => setTab('dashboard')}><LayoutDashboard size={17} /> Dashboard</button>
-        <button className={`nav-btn ${tab === 'pending' ? 'active' : ''}`} onClick={() => setTab('pending')}>
-          <Users size={17} /> Pending Approvals {pendingMembers.length > 0 && <span className="badge badge-partial" style={{ marginLeft: 'auto' }}>{pendingMembers.length}</span>}
-        </button>
-        <button className={`nav-btn ${tab === 'members' ? 'active' : ''}`} onClick={() => setTab('members')}><Users size={17} /> Members</button>
-        <button className={`nav-btn ${tab === 'dues' ? 'active' : ''}`} onClick={() => setTab('dues')}><Coins size={17} /> Dues &amp; Levies</button>
-        <button className={`nav-btn ${tab === 'payments' ? 'active' : ''}`} onClick={() => setTab('payments')}><CreditCard size={17} /> Payments</button>
-        <button className={`nav-btn ${tab === 'sms' ? 'active' : ''}`} onClick={() => setTab('sms')}><MessageSquare size={17} /> SMS Center</button>
-        <button className={`nav-btn ${tab === 'announcements' ? 'active' : ''}`} onClick={() => setTab('announcements')}><MessageSquare size={17} /> Announcements</button>
-        <button className={`nav-btn ${tab === 'audit' ? 'active' : ''}`} onClick={() => setTab('audit')}><ShieldCheck size={17} /> Audit Trail</button>
-        <button className={`nav-btn ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}><FileBarChart size={17} /> Reports</button>
-        {user.role === 'Super Admin' && (
+        {hasPerm('members.manage') && (
+          <button className={`nav-btn ${tab === 'pending' ? 'active' : ''}`} onClick={() => setTab('pending')}>
+            <Users size={17} /> Pending Approvals {pendingMembers.length > 0 && <span className="badge badge-partial" style={{ marginLeft: 'auto' }}>{pendingMembers.length}</span>}
+          </button>
+        )}
+        {hasPerm('members.view') && (
+          <button className={`nav-btn ${tab === 'members' ? 'active' : ''}`} onClick={() => setTab('members')}><Users size={17} /> Members</button>
+        )}
+        {isSuperAdmin && (
+          <button className={`nav-btn ${tab === 'dues' ? 'active' : ''}`} onClick={() => setTab('dues')}><Coins size={17} /> Dues &amp; Levies</button>
+        )}
+        {hasPerm('payments.view') && (
+          <button className={`nav-btn ${tab === 'payments' ? 'active' : ''}`} onClick={() => setTab('payments')}><CreditCard size={17} /> Payments</button>
+        )}
+        {hasPerm('sms.send') && (
+          <button className={`nav-btn ${tab === 'sms' ? 'active' : ''}`} onClick={() => setTab('sms')}><MessageSquare size={17} /> SMS Center</button>
+        )}
+        {hasPerm('sms.send') && (
+          <button className={`nav-btn ${tab === 'announcements' ? 'active' : ''}`} onClick={() => setTab('announcements')}><MessageSquare size={17} /> Announcements</button>
+        )}
+        {hasPerm('audit.view') && (
+          <button className={`nav-btn ${tab === 'audit' ? 'active' : ''}`} onClick={() => setTab('audit')}><ShieldCheck size={17} /> Audit Trail</button>
+        )}
+        {hasPerm('reports.view') && (
+          <button className={`nav-btn ${tab === 'reports' ? 'active' : ''}`} onClick={() => setTab('reports')}><FileBarChart size={17} /> Reports</button>
+        )}
+        {isSuperAdmin && (
           <button className={`nav-btn ${tab === 'executives' ? 'active' : ''}`} onClick={() => setTab('executives')}><Users size={17} /> Executives</button>
         )}
         <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
@@ -315,7 +337,23 @@ export default function ExecutivePortal({ user, onLogout, onOpenMemberPortal }) 
           {errorMsg && <div style={{ background: '#fee2e2', color: '#991b1b', padding: '0.5rem 1rem', borderRadius: 8, fontWeight: 600 }}>{errorMsg}</div>}
         </div>
 
-        {tab === 'dashboard' && summary && (
+        {tab === 'dashboard' && !isSuperAdmin && (
+          <div style={{ display: 'grid', gap: '1rem' }}>
+            <div className="card" style={{ borderLeft: '4px solid #fbbf24' }}>
+              <h2 style={{ margin: '0 0 0.25rem', fontSize: '1.2rem' }}>Executive Workspace — {user.fullName}</h2>
+              <div style={{ fontSize: '0.85rem', color: '#64748b' }}>
+                Position: <strong>{user.position || 'Executive'}</strong> • Granted Permissions: <strong>{(user.permissions || []).length > 0 ? user.permissions.join(', ') : 'None (Member Portal Only)'}</strong>
+              </div>
+              {onOpenMemberPortal && (
+                <button className="btn btn-primary" style={{ marginTop: '0.85rem' }} onClick={onOpenMemberPortal}>
+                  Open My Member Portal (Personal Dues &amp; Wallet)
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        {tab === 'dashboard' && isSuperAdmin && summary && (
           <>
             <div className="card-grid">
               <div className="card"><div className="card-label">Active Members</div><div className="card-value">{summary.cards.totalActiveMembers}</div></div>

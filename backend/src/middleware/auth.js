@@ -48,14 +48,12 @@ function requirePermission(permissionCode) {
     }
     try {
       const { rows } = await getPool().query(
-        `SELECT 1 FROM role_permissions rp
-         JOIN roles r ON r.id = rp.role_id
-         JOIN permissions p ON p.id = rp.permission_id
-         WHERE r.name = $1 AND p.code = $2`,
-        [req.auth.role, permissionCode]
+        `SELECT permissions FROM users WHERE id = $1`,
+        [req.auth.id]
       );
-      if (rows.length === 0) {
-        return res.status(403).json({ error: `Missing permission: ${permissionCode}` });
+      const perms = Array.isArray(rows[0]?.permissions) ? rows[0].permissions : [];
+      if (!perms.includes(permissionCode)) {
+        return res.status(403).json({ error: `Permission denied: ${permissionCode} required` });
       }
       next();
     } catch (err) {

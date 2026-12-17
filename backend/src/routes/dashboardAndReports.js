@@ -1,12 +1,12 @@
 const express = require('express');
 const { getPool } = require('../db');
-const { authenticate, requireStaff } = require('../middleware/auth');
+const { authenticate, requirePermission } = require('../middleware/auth');
 const { toCedis } = require('../utils/currency');
 
 const router = express.Router();
 
 // Executive Dashboard Summary + Member Payment Table
-router.get('/executive-summary', authenticate, requireStaff, async (req, res, next) => {
+router.get('/executive-summary', authenticate, requirePermission('reports.view'), async (req, res, next) => {
   try {
     const db = getPool();
 
@@ -99,7 +99,7 @@ router.get('/executive-summary', authenticate, requireStaff, async (req, res, ne
 });
 
 // Reports endpoint with filters & full breakdown
-router.get('/summary', authenticate, requireStaff, async (req, res, next) => {
+router.get('/summary', authenticate, requirePermission('reports.view'), async (req, res, next) => {
   try {
     const db = getPool();
     const { from = '', to = '', type = '' } = req.query;
@@ -202,7 +202,7 @@ router.get('/summary', authenticate, requireStaff, async (req, res, next) => {
 });
 
 // CSV Export of member payment report
-router.get('/export-csv', authenticate, requireStaff, async (req, res, next) => {
+router.get('/export-csv', authenticate, requirePermission('reports.view'), async (req, res, next) => {
   try {
     const { rows } = await getPool().query(
       `SELECT m.member_number, m.full_name, m.phone_number, m.status,

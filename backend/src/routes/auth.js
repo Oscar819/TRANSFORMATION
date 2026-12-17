@@ -24,7 +24,7 @@ router.post('/staff/login', authLimiter, async (req, res, next) => {
     }
 
     const { rows } = await getPool().query(
-      `SELECT u.id, u.username, u.full_name, u.email, u.password_hash, u.is_active, u.position, u.member_id, r.name AS role_name
+      `SELECT u.id, u.username, u.full_name, u.email, u.password_hash, u.is_active, u.position, u.member_id, u.permissions, r.name AS role_name
        FROM users u
        JOIN roles r ON r.id = u.role_id
        WHERE LOWER(u.username) = LOWER($1)`,
@@ -45,6 +45,10 @@ router.post('/staff/login', authLimiter, async (req, res, next) => {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
+    const perms = user.role_name === 'Super Admin'
+      ? ['*']
+      : (Array.isArray(user.permissions) ? user.permissions : []);
+
     const token = signToken({
       kind: 'staff',
       id: user.id,
@@ -53,6 +57,7 @@ router.post('/staff/login', authLimiter, async (req, res, next) => {
       fullName: user.full_name,
       role: user.role_name,
       position: user.position || user.role_name,
+      permissions: perms,
     });
 
     await logAudit({
@@ -76,6 +81,7 @@ router.post('/staff/login', authLimiter, async (req, res, next) => {
         email: user.email,
         role: user.role_name,
         position: user.position || user.role_name,
+        permissions: perms,
       },
     });
   } catch (err) {
@@ -267,7 +273,7 @@ router.get('/me', authenticate, async (req, res) => {
 router.get('/staff', authenticate, requireRole('Super Admin'), async (req, res, next) => {
   try {
     const { rows } = await getPool().query(
-      `SELECT u.id, u.username, u.full_name, u.email, u.position, u.is_active, r.name AS role
+      `SELECT u.id, u.username, u.full_name, u.email, u.position, u.permissions, u.is_active, r.name AS role
        FROM users u
        JOIN roles r ON r.id = u.role_id
        ORDER BY u.id ASC`
@@ -301,6 +307,38 @@ router.patch('/staff/:id/position', authenticate, requireRole('Super Admin'), as
       targetType: 'user',
       targetId: rows[0].username,
       description: `Assigned position "${rows[0].position}" to ${rows[0].full_name}`,
+    });
+
+    res.json({ staff: rows[0] });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Super Admin: Grant/revoke explicit permissions for an Executive
+router.patch('/staff/:id/permissions', authenticate, requireRole('Super Admin'), async (req, res, next) => {
+  try {
+    const staffId = parseInt(req.params.id, 10);
+    const { permissions } = req.body;
+    if (!Array.isArray(permissions)) {
+      return res.status(400).json({ error: 'Permissions must be an array' });
+    }
+    const { rows } = await getPool().query(
+      `UPDATE users SET permissions = $1::jsonb, updated_at = NOW() WHERE id = $2
+       RETURNING id, username, full_name, permissions`,
+      [JSON.stringify(permissions), staffId]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: 'Staff user not found' });
+
+    await logAudit({
+      actorType: 'user',
+      actorId: req.auth.id,
+      actorName: req.auth.fullName,
+      actionType: 'EXECUTIVE_PERMISSIONS_UPDATED',
+      targetType: 'user',
+      targetId: rows[0].username,
+      description: `Updated permissions for ${rows[0].full_name}: ${permissions.join(', ') || 'None'}`,
+      newValue: { permissions },
     });
 
     res.json({ staff: rows[0] });

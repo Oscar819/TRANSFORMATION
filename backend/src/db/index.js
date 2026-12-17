@@ -38,6 +38,7 @@ async function initDb() {
     await pool.query(`ALTER TABLE program_levies ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'Active';`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS position VARCHAR(80) DEFAULT 'Executive';`);
     await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS member_id INTEGER REFERENCES members(id);`);
+    await pool.query(`ALTER TABLE users ADD COLUMN IF NOT EXISTS permissions JSONB NOT NULL DEFAULT '[]'::jsonb;`);
     // Link staff users to their corresponding member record by name/phone if not yet linked
     await pool.query(`
       UPDATE users u
