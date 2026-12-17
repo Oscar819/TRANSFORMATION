@@ -59,10 +59,22 @@ router.get('/dues', authenticate, requireStaff, async (req, res, next) => {
   }
 });
 
-// Create welfare due and assign to selected or all active members
+// Create welfare due (Draft or Active) and assign to selected or all active members
 router.post('/dues', authenticate, requireStaff, async (req, res, next) => {
   try {
-    const { title, amount, frequency = 'Monthly', paymentDeadline, description = '', memberIds } = req.body;
+    const {
+      title,
+      amount,
+      frequency = 'Monthly',
+      startDate = null,
+      startTime = '08:00',
+      paymentDeadline,
+      deadlineTime = '23:59',
+      description = '',
+      paymentInstructions = '',
+      memberIds,
+      status = 'Active',
+    } = req.body;
     if (!title || !amount || !paymentDeadline) {
       return res.status(400).json({ error: 'Title, amount, and payment deadline are required' });
     }
@@ -70,39 +82,33 @@ router.post('/dues', authenticate, requireStaff, async (req, res, next) => {
     if (amountPesewas <= 0) return res.status(400).json({ error: 'Amount must be greater than 0' });
 
     const result = await withTransaction(async (client) => {
-      let targetMembers;
-      if (Array.isArray(memberIds) && memberIds.length > 0) {
-        const { rows } = await client.query(
-          `SELECT id, full_name, phone_number FROM members WHERE id = ANY($1::int[])`,
-          [memberIds]
-        );
-        targetMembers = rows;
-      } else {
-        const { rows } = await client.query(
-          `SELECT id, full_name, phone_number FROM members WHERE status = 'Active'`
-        );
-        targetMembers = rows;
-      }
-
-      if (targetMembers.length === 0) {
-        throw Object.assign(new Error('No applicable members found'), { status: 400 });
-      }
-
       const { rows: dueRows } = await client.query(
-        `INSERT INTO welfare_dues (title, amount_pesewas, frequency, payment_deadline, description, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
-        [title.trim(), amountPesewas, frequency, paymentDeadline, description.trim(), req.auth.id]
+        `INSERT INTO welfare_dues (title, amount_pesewas, frequency, start_date, start_time, payment_deadline, deadline_time, description, status, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+        [title.trim(), amountPesewas, frequency, startDate || null, startTime, paymentDeadline, deadlineTime, description.trim(), status === 'Draft' ? 'Draft' : 'Active', req.auth.id]
       );
       const due = dueRows[0];
 
-      for (const m of targetMembers) {
-        const { rows: obRows } = await client.query(
-          `INSERT INTO member_obligations
-            (member_id, obligation_type, welfare_due_id, title, amount_due_pesewas, due_date, status)
-           VALUES ($1, 'welfare_due', $2, $3, $4, $5, 'Unpaid') RETURNING id`,
-          [m.id, due.id, due.title, amountPesewas, paymentDeadline]
-        );
-        await applyAdvanceCreditToObligation(client, m.id, obRows[0].id, amountPesewas, paymentDeadline);
+      let assignedCount = 0;
+      if (status !== 'Draft') {
+        let targetMembers;
+        if (Array.isArray(memberIds) && memberIds.length > 0) {
+          const { rows } = await client.query(`SELECT id FROM members WHERE id = ANY($1::int[])`, [memberIds]);
+          targetMembers = rows;
+        } else {
+          const { rows } = await client.query(`SELECT id FROM members WHERE status = 'Active'`);
+          targetMembers = rows;
+        }
+        for (const m of targetMembers) {
+          const { rows: obRows } = await client.query(
+            `INSERT INTO member_obligations
+              (member_id, obligation_type, welfare_due_id, title, amount_due_pesewas, due_date, status)
+             VALUES ($1, 'welfare_due', $2, $3, $4, $5, 'Unpaid') RETURNING id`,
+            [m.id, due.id, due.title, amountPesewas, paymentDeadline]
+          );
+          await applyAdvanceCreditToObligation(client, m.id, obRows[0].id, amountPesewas, paymentDeadline);
+        }
+        assignedCount = targetMembers.length;
       }
 
       await logAudit(
@@ -110,16 +116,15 @@ router.post('/dues', authenticate, requireStaff, async (req, res, next) => {
           actorType: 'user',
           actorId: req.auth.id,
           actorName: req.auth.fullName,
-          actionType: 'DUES_CREATED',
+          actionType: status === 'Draft' ? 'DUES_DRAFT_SAVED' : 'DUES_CREATED',
           targetType: 'welfare_due',
           targetId: due.id,
-          description: `Created welfare due "${due.title}" (${formatGhc(amountPesewas)}) for ${targetMembers.length} members`,
-          newValue: { title: due.title, amountPesewas, memberCount: targetMembers.length },
+          description: `${status === 'Draft' ? 'Saved draft' : 'Created'} welfare due "${due.title}" (${formatGhc(amountPesewas)}) for ${assignedCount} members`,
         },
         client
       );
 
-      return { due, assignedCount: targetMembers.length };
+      return { due, assignedCount };
     });
 
     res.status(201).json({
@@ -305,6 +310,10 @@ router.get('/dues/:id', authenticate, requireStaff, async (req, res, next) => {
     );
     const totalExpected = obs.reduce((s, o) => s + Number(o.amount_due_pesewas), 0);
     const totalCollected = obs.reduce((s, o) => s + Number(o.amount_paid_pesewas), 0);
+    const paidCount = obs.filter((o) => o.status === 'Paid' || o.status === 'Paid Ahead').length;
+    const partialCount = obs.filter((o) => o.status === 'Partially Paid').length;
+    const unpaidCount = obs.filter((o) => o.status === 'Unpaid').length;
+    const overdueCount = obs.filter((o) => o.status === 'Overdue').length;
     res.json({
       contribution: {
         ...due,
@@ -314,6 +323,10 @@ router.get('/dues/:id', authenticate, requireStaff, async (req, res, next) => {
         totalCollected: toCedis(totalCollected),
         outstanding: toCedis(Math.max(0, totalExpected - totalCollected)),
         percentage: totalExpected > 0 ? Math.round((totalCollected / totalExpected) * 100) : 0,
+        paidCount,
+        partialCount,
+        unpaidCount,
+        overdueCount,
       },
       members: obs.map((o) => ({
         memberId: o.member_id,
@@ -377,6 +390,10 @@ router.get('/levies/:id', authenticate, requireStaff, async (req, res, next) => 
     );
     const totalExpected = obs.reduce((s, o) => s + Number(o.amount_due_pesewas), 0);
     const totalCollected = obs.reduce((s, o) => s + Number(o.amount_paid_pesewas), 0);
+    const paidCount = obs.filter((o) => o.status === 'Paid' || o.status === 'Paid Ahead').length;
+    const partialCount = obs.filter((o) => o.status === 'Partially Paid').length;
+    const unpaidCount = obs.filter((o) => o.status === 'Unpaid').length;
+    const overdueCount = obs.filter((o) => o.status === 'Overdue').length;
     res.json({
       contribution: {
         ...levy,
@@ -388,6 +405,10 @@ router.get('/levies/:id', authenticate, requireStaff, async (req, res, next) => 
         totalCollected: toCedis(totalCollected),
         outstanding: toCedis(Math.max(0, totalExpected - totalCollected)),
         percentage: totalExpected > 0 ? Math.round((totalCollected / totalExpected) * 100) : 0,
+        paidCount,
+        partialCount,
+        unpaidCount,
+        overdueCount,
       },
       members: obs.map((o) => ({
         memberId: o.member_id,
